@@ -9,7 +9,8 @@ const SHEET_NAMES = {
   ASSET: '5. 帳戶資產淨值表',
   SUMMARY: '6. 銀行活儲水位與條件',
   CC_RECORD: '7. 信用卡消費明細',
-  CC_CARDS: '8. 信用卡卡片主檔'
+  CC_CARDS: '8. 信用卡卡片主檔',
+  DAILY_LOG: '9. 每日消費流水'
 };
 
 /**
@@ -1971,6 +1972,485 @@ function fixRecordSheetRowPosition() {
     return {
       success: false,
       error: error.message || '重整交易紀錄列位置失敗'
+    };
+  }
+}
+
+// ============================================================================
+// ⚡ 每日速記模組 (v1.6.0) — 分頁 9：9. 每日消費流水
+// ============================================================================
+
+/**
+ * 確保「9. 每日消費流水」工作表存在，若不存在則自動建立並初始化標題與格式
+ * 欄位：A:消費日期 | B:消費項目 | C:實付金額 | D:類型 | E:原始速記字串
+ * @param {Spreadsheet} ss
+ * @returns {Sheet}
+ */
+function ensureDailyLogSheet_(ss) {
+  let sheet = ss.getSheetByName(SHEET_NAMES.DAILY_LOG);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAMES.DAILY_LOG);
+    const headers = ['消費日期', '消費項目', '實付金額', '類型', '原始速記字串'];
+    const headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setFontWeight('bold')
+      .setBackground('#1e293b')
+      .setFontColor('#f8fafc')
+      .setHorizontalAlignment('center');
+    sheet.setFrozenRows(1);
+    sheet.setColumnWidth(1, 115);
+    sheet.setColumnWidth(2, 140);
+    sheet.setColumnWidth(3, 100);
+    sheet.setColumnWidth(4, 100);
+    sheet.setColumnWidth(5, 220);
+  }
+  return sheet;
+}
+
+/**
+ * 供手動執行的初始化函式：建立「9. 每日消費流水」分頁
+ */
+function setupDailyLogSheet() {
+  const ss = getSpreadsheet();
+  if (!ss) throw new Error('無法取得試算表實例');
+  ensureDailyLogSheet_(ss);
+  SpreadsheetApp.flush();
+  return { success: true, message: `已確認分頁「${SHEET_NAMES.DAILY_LOG}」就緒。` };
+}
+
+/**
+ * 動態向下搜尋「9. 每日消費流水」從第 2 列起第一個真正空白列 (A、B 欄皆空)
+ * @param {Sheet} sheet
+ * @returns {number} 實際列號 (1-indexed)
+ */
+function getNextEmptyDailyLogRow_(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 2;
+  const checkRows = lastRow - 1;
+  const values = sheet.getRange(2, 1, checkRows, 2).getValues();
+  for (let i = 0; i < values.length; i++) {
+    const colA = values[i][0];
+    const colB = String(values[i][1] || '').trim();
+    if ((colA === '' || colA === null) && colB === '') {
+      return i + 2;
+    }
+  }
+  return lastRow + 1;
+}
+
+/**
+ * 將任意日期值正規化為 { ymd: 'YYYY/MM/DD', year, month, day }
+ * @param {Date|string} rawDate
+ * @returns {Object|null}
+ */
+function normalizeDateInfo_(rawDate) {
+  if (!rawDate) return null;
+  let y, m, d;
+  if (rawDate instanceof Date && !isNaN(rawDate.getTime())) {
+    const formatted = Utilities.formatDate(rawDate, Session.getScriptTimeZone() || 'Asia/Taipei', 'yyyy/MM/dd');
+    const parts = formatted.split('/');
+    y = parseInt(parts[0], 10);
+    m = parseInt(parts[1], 10);
+    d = parseInt(parts[2], 10);
+  } else {
+    const str = String(rawDate).trim();
+    const match = str.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+    if (!match) return null;
+    y = parseInt(match[1], 10);
+    m = parseInt(match[2], 10);
+    d = parseInt(match[3], 10);
+  }
+  if (isNaN(y) || isNaN(m) || isNaN(d) || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  const pad2 = n => (n < 10 ? '0' + n : String(n));
+  return {
+    ymd: `${y}/${pad2(m)}/${pad2(d)}`,
+    year: y,
+    month: m,
+    day: d
+  };
+}
+
+/**
+ * 解析金額運算式：支援純數字、加法 (210+225)、分帳斜線 (846/1646)
+ * @param {string} expr
+ * @returns {number|null}
+ */
+function parseQuickAmountExpr_(expr) {
+  if (!expr) return null;
+  let cleaned = String(expr).replace(/[,，\s元$]/g, '').trim();
+  if (!cleaned) return null;
+
+  // 若包含斜線，取斜線前的實付金額部分 (如 846/1646 ➔ 846)
+  if (cleaned.indexOf('/') !== -1) {
+    cleaned = cleaned.split('/')[0].trim();
+  }
+  if (!cleaned) return null;
+
+  // 若包含加號，加總所有項次 (如 210+225 ➔ 435)
+  if (cleaned.indexOf('+') !== -1) {
+    const parts = cleaned.split('+');
+    let sum = 0;
+    let validCount = 0;
+    for (let i = 0; i < parts.length; i++) {
+      const p = parts[i].trim();
+      if (!p) continue;
+      if (!/^\d+(\.\d+)?$/.test(p)) return null;
+      const num = parseFloat(p);
+      if (isNaN(num)) return null;
+      sum += num;
+      validCount++;
+    }
+    return validCount > 0 ? Math.round(sum * 100) / 100 : null;
+  }
+
+  // 純數字檢查（允許尾端附加非數字備註前之數值，但必須以數字開頭）
+  const numMatch = cleaned.match(/^(\d+(?:\.\d+)?)/);
+  if (!numMatch) return null;
+  const val = parseFloat(numMatch[1]);
+  return !isNaN(val) && val > 0 ? Math.round(val * 100) / 100 : null;
+}
+
+/**
+ * 解析並儲存每日速記（支援單行或多行貼上）
+ * 寫入「9. 每日消費流水」
+ * @param {string} rawText 原始速記文字
+ * @param {string} targetDate 目標基準日期 (YYYY-MM-DD 或 YYYY/MM/DD，預設今日)
+ * @returns {Object}
+ */
+function parseAndSaveQuickLog(rawText, targetDate) {
+  try {
+    if (!rawText || !String(rawText).trim()) {
+      return { success: false, error: '請輸入速記內容' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ensureDailyLogSheet_(ss);
+
+    const tz = Session.getScriptTimeZone() || 'Asia/Taipei';
+    const todayInfo = normalizeDateInfo_(Utilities.formatDate(new Date(), tz, 'yyyy/MM/dd'));
+    const baseDateInfo = normalizeDateInfo_(targetDate) || todayInfo;
+
+    let currentDate = baseDateInfo.ymd;
+    const baseYear = baseDateInfo.year;
+    const pad2 = n => (n < 10 ? '0' + n : String(n));
+
+    const lines = String(rawText).split(/\r?\n/);
+    const parsedEntries = [];
+    const warnings = [];
+
+    const MEAL_MAP = {
+      'B': '早餐',
+      'L': '午餐',
+      'D': '晚餐'
+    };
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line) continue;
+
+      // 1. 忽略分隔線與結尾標記 (如 ---、()結()、--- ()結() ---)
+      if (/^[-=─━\s]*(\(\s*\)結\(\s*\))?[-=─━\s]*$/.test(line) &&
+          (line.indexOf('-') !== -1 || line.indexOf('─') !== -1 || line.indexOf('結') !== -1 || line.indexOf('=') !== -1)) {
+        continue;
+      }
+
+      // 2. 日期行辨識 (如 12/07、2026/12/07、12/7 (日))
+      const dateMatch = line.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s*[\(（]?[日一二三四五六週星期]{1,2}[\)）]?)?$/);
+      if (dateMatch) {
+        const y = dateMatch[1] ? parseInt(dateMatch[1], 10) : baseYear;
+        const m = parseInt(dateMatch[2], 10);
+        const d = parseInt(dateMatch[3], 10);
+        if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          currentDate = `${y}/${pad2(m)}/${pad2(d)}`;
+          continue;
+        }
+      }
+
+      // 3. 代墊收回辨識（含「收到」字眼，如：以上收到1050）
+      if (line.indexOf('收到') !== -1) {
+        const afterReceived = line.slice(line.indexOf('收到') + 2);
+        const amtMatch = afterReceived.match(/(\d[\d,，.+\/]*)/) || line.match(/(\d[\d,，.+\/]*)/);
+        const amt = amtMatch ? parseQuickAmountExpr_(amtMatch[1]) : null;
+        if (amt && amt > 0) {
+          parsedEntries.push({
+            date: currentDate,
+            item: '代墊收回',
+            amount: amt,
+            type: '沖銷收回',
+            raw: line
+          });
+        } else {
+          warnings.push(`「${line}」未偵測到收回金額，已略過`);
+        }
+        continue;
+      }
+
+      // 4. 一般消費行解析（格式：項目-金額，如 B-75、L-210+225、D-846/1646、貝果-65）
+      let rawItem = '';
+      let amountPart = '';
+      const dashIdx = line.search(/[-－—]/);
+
+      if (dashIdx !== -1) {
+        rawItem = line.slice(0, dashIdx).trim();
+        amountPart = line.slice(dashIdx + 1).trim();
+      } else {
+        // 容錯：若以空白分隔品項與金額 (如「貝果 65」)
+        const spaceMatch = line.match(/^(.+?)\s+(\d[\d,，.+\/]*)$/);
+        if (spaceMatch) {
+          rawItem = spaceMatch[1].trim();
+          amountPart = spaceMatch[2].trim();
+        } else {
+          warnings.push(`「${line}」缺少金額或格式不符，已略過`);
+          continue;
+        }
+      }
+
+      if (!rawItem) {
+        warnings.push(`「${line}」缺少消費項目，已略過`);
+        continue;
+      }
+
+      // 三餐縮寫翻譯 (B/L/D，不分大小寫)
+      const upperKey = rawItem.toUpperCase();
+      const itemName = MEAL_MAP[upperKey] || rawItem;
+
+      // 無金額檢查 (如 B-)
+      if (!amountPart) {
+        warnings.push(`「${line}」尚未填寫金額，已略過`);
+        continue;
+      }
+
+      const amount = parseQuickAmountExpr_(amountPart);
+      if (!amount || amount <= 0) {
+        warnings.push(`「${line}」無法解析有效金額，已略過`);
+        continue;
+      }
+
+      parsedEntries.push({
+        date: currentDate,
+        item: itemName,
+        amount: amount,
+        type: '支出',
+        raw: line
+      });
+    }
+
+    if (parsedEntries.length === 0) {
+      return {
+        success: false,
+        savedCount: 0,
+        warnings: warnings,
+        error: warnings.length > 0 ? warnings.join('；') : '未偵測到可寫入的消費紀錄'
+      };
+    }
+
+    // 寫入「9. 每日消費流水」
+    const startRow = getNextEmptyDailyLogRow_(sheet);
+    const neededLastRow = startRow + parsedEntries.length - 1;
+    if (neededLastRow > sheet.getMaxRows()) {
+      sheet.insertRowsAfter(sheet.getMaxRows(), neededLastRow - sheet.getMaxRows() + 20);
+    }
+
+    const rowsToWrite = parsedEntries.map(e => [
+      e.date,
+      e.item,
+      e.amount,
+      e.type,
+      e.raw
+    ]);
+
+    const targetRange = sheet.getRange(startRow, 1, rowsToWrite.length, 5);
+    targetRange.setValues(rowsToWrite);
+    sheet.getRange(startRow, 1, rowsToWrite.length, 1).setNumberFormat('yyyy/mm/dd');
+    sheet.getRange(startRow, 3, rowsToWrite.length, 1).setNumberFormat('#,##0');
+
+    SpreadsheetApp.flush();
+
+    let msg = `已寫入 ${parsedEntries.length} 筆每日速記`;
+    if (warnings.length > 0) {
+      msg += `（提醒：${warnings.join('；')}）`;
+    }
+
+    return {
+      success: true,
+      savedCount: parsedEntries.length,
+      savedItems: parsedEntries,
+      warnings: warnings,
+      lastDate: parsedEntries[parsedEntries.length - 1].date,
+      message: msg
+    };
+  } catch (error) {
+    Logger.log('parseAndSaveQuickLog 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '寫入每日速記失敗'
+    };
+  }
+}
+
+/**
+ * 讀取整月每日消費流水（合併分頁 9 一般速記 + 分頁 7 信用卡消費動態狀態）
+ * @param {string} yearMonth 格式 "YYYY-MM"（如 "2026-12"，預設當月）
+ * @returns {Object}
+ */
+function getMonthlyDailyLogs(yearMonth) {
+  try {
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+
+    const tz = Session.getScriptTimeZone() || 'Asia/Taipei';
+    const now = new Date();
+    let targetYear = parseInt(Utilities.formatDate(now, tz, 'yyyy'), 10);
+    let targetMonth = parseInt(Utilities.formatDate(now, tz, 'MM'), 10);
+
+    if (yearMonth && /^\d{4}-\d{1,2}$/.test(String(yearMonth).trim())) {
+      const ymParts = String(yearMonth).trim().split('-');
+      targetYear = parseInt(ymParts[0], 10);
+      targetMonth = parseInt(ymParts[1], 10);
+    }
+
+    const pad2 = n => (n < 10 ? '0' + n : String(n));
+    const normalizedYM = `${targetYear}-${pad2(targetMonth)}`;
+    const dayMap = {};
+
+    const ensureDayBucket = (dateInfo) => {
+      if (!dayMap[dateInfo.ymd]) {
+        const jsDate = new Date(dateInfo.year, dateInfo.month - 1, dateInfo.day);
+        const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+        dayMap[dateInfo.ymd] = {
+          date: dateInfo.ymd,
+          shortDate: `${pad2(dateInfo.month)}/${pad2(dateInfo.day)}`,
+          weekday: weekdays[jsDate.getDay()],
+          dayTotal: 0,
+          entries: []
+        };
+      }
+      return dayMap[dateInfo.ymd];
+    };
+
+    let monthlyTotalExpense = 0;
+    let monthlyReimbursed = 0;
+    let totalCount = 0;
+
+    // 1. 讀取「9. 每日消費流水」
+    const dailySheet = ensureDailyLogSheet_(ss);
+    const dailyLastRow = dailySheet.getLastRow();
+    if (dailyLastRow >= 2) {
+      const dailyValues = dailySheet.getRange(2, 1, dailyLastRow - 1, 5).getValues();
+      for (let i = 0; i < dailyValues.length; i++) {
+        const row = dailyValues[i];
+        const dateInfo = normalizeDateInfo_(row[0]);
+        if (!dateInfo || dateInfo.year !== targetYear || dateInfo.month !== targetMonth) continue;
+
+        const item = String(row[1] || '').trim();
+        const amount = Number(row[2]) || 0;
+        const type = String(row[3] || '').trim() || '支出';
+        const raw = String(row[4] || '').trim();
+        if (!item && amount === 0) continue;
+
+        const bucket = ensureDayBucket(dateInfo);
+        const isReimburse = (type === '沖銷收回');
+
+        bucket.entries.push({
+          source: 'daily',
+          date: dateInfo.ymd,
+          item: item,
+          amount: amount,
+          type: type,
+          raw: raw,
+          displayText: raw || `${item}-${amount}`,
+          isCreditCard: false,
+          isPending: false,
+          isReimburse: isReimburse
+        });
+
+        if (isReimburse) {
+          bucket.dayTotal -= amount;
+          monthlyTotalExpense -= amount;
+          monthlyReimbursed += amount;
+        } else {
+          bucket.dayTotal += amount;
+          monthlyTotalExpense += amount;
+        }
+        totalCount++;
+      }
+    }
+
+    // 2. 讀取「7. 信用卡消費明細」並依 H 欄狀態動態組裝顯示字串
+    const ccSheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
+    if (ccSheet) {
+      const ccLastRow = ccSheet.getLastRow();
+      if (ccLastRow >= 2) {
+        const ccValues = ccSheet.getRange(2, 1, ccLastRow - 1, 12).getValues();
+        for (let i = 0; i < ccValues.length; i++) {
+          const row = ccValues[i];
+          const dateInfo = normalizeDateInfo_(row[1]); // B 欄：消費日期
+          if (!dateInfo || dateInfo.year !== targetYear || dateInfo.month !== targetMonth) continue;
+
+          const bank = String(row[2] || '').trim();
+          const card = String(row[3] || '').trim();
+          const item = String(row[4] || '').trim();
+          const channel = String(row[5] || '').trim();
+          const amount = Number(row[6]) || 0;
+          const status = String(row[7] || '').trim() || '待撥款';
+          const note = String(row[11] || '').trim();
+
+          if (!bank && !card && !item && amount === 0) continue;
+
+          const isPending = (status === '待撥款');
+          const cardLabel = card || bank;
+          const payMethod = channel ? `${channel}+${cardLabel}` : cardLabel;
+          const suffix = isPending ? '-' : '-存';
+          const displayText = `*${item || '刷卡'}-${payMethod}-${amount}${suffix}`;
+
+          const bucket = ensureDayBucket(dateInfo);
+          bucket.entries.push({
+            source: 'credit',
+            date: dateInfo.ymd,
+            item: item || '刷卡',
+            amount: amount,
+            type: '支出',
+            raw: displayText,
+            displayText: displayText,
+            channel: channel,
+            card: cardLabel,
+            status: status,
+            note: note,
+            isCreditCard: true,
+            isPending: isPending,
+            isReimburse: false
+          });
+
+          bucket.dayTotal += amount;
+          monthlyTotalExpense += amount;
+          totalCount++;
+        }
+      }
+    }
+
+    // 按日期升冪排列 (1 日 ➔ 31 日)
+    const days = Object.keys(dayMap)
+      .sort((a, b) => a.localeCompare(b))
+      .map(key => {
+        const b = dayMap[key];
+        b.dayTotal = Math.round(b.dayTotal * 100) / 100;
+        return b;
+      });
+
+    return {
+      success: true,
+      yearMonth: normalizedYM,
+      monthlyTotalExpense: Math.round(monthlyTotalExpense * 100) / 100,
+      monthlyReimbursed: Math.round(monthlyReimbursed * 100) / 100,
+      totalCount: totalCount,
+      days: days
+    };
+  } catch (error) {
+    Logger.log('getMonthlyDailyLogs 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '讀取整月每日速記失敗'
     };
   }
 }
