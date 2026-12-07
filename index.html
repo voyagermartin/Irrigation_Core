@@ -144,10 +144,10 @@
       display: none !important;
     }
 
-    /* 懸浮小重設按鈕 */
+    /* 懸浮小重設按鈕（移至右上角，避免與底部速記送出鍵及批次操作列重疊） */
     .reset-btn {
       position: fixed;
-      bottom: 12px;
+      top: calc(10px + env(safe-area-inset-top, 0px));
       right: 12px;
       width: 32px;
       height: 32px;
