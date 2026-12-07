@@ -2132,7 +2132,11 @@ function parseAndSaveQuickLog(rawText, targetDate) {
     const baseDateInfo = normalizeDateInfo_(targetDate) || todayInfo;
 
     let currentDate = baseDateInfo.ymd;
+    let currentYear = baseDateInfo.year;
+    let currentMonth = baseDateInfo.month;
     const baseYear = baseDateInfo.year;
+    const baseMonth = baseDateInfo.month;
+    const baseDay = baseDateInfo.day;
     const pad2 = n => (n < 10 ? '0' + n : String(n));
 
     const lines = String(rawText).split(/\r?\n/);
@@ -2155,13 +2159,29 @@ function parseAndSaveQuickLog(rawText, targetDate) {
         continue;
       }
 
-      // 2. 日期行辨識 (如 12/07、2026/12/07、12/7 (日))
+      // 2. 日期行辨識 (如 12/07、2026/12/07、12/7 (日))，支援跨年週期 (12/06 ~ 01/05) 自動進位/退位
       const dateMatch = line.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s*[\(（]?[日一二三四五六週星期]{1,2}[\)）]?)?$/);
       if (dateMatch) {
-        const y = dateMatch[1] ? parseInt(dateMatch[1], 10) : baseYear;
         const m = parseInt(dateMatch[2], 10);
         const d = parseInt(dateMatch[3], 10);
+        let y;
+        if (dateMatch[1]) {
+          y = parseInt(dateMatch[1], 10);
+        } else if (baseMonth === 12 && m === 1 && d <= 5) {
+          // 基準日為 12 月且遇到 01/01~01/05，自動進位至隔年
+          y = baseYear + 1;
+        } else if (baseMonth === 1 && baseDay <= 5 && m === 12 && d >= 6) {
+          // 基準日為 1 月初 (01/01~01/05) 且貼上 12/06~12/31，歸屬前一年 12 月
+          y = baseYear - 1;
+        } else if (currentMonth === 12 && m === 1 && d <= 5) {
+          // 同一次貼上中從 12 月跨入 01/01~01/05，年份自動進位
+          y = currentYear + 1;
+        } else {
+          y = baseYear;
+        }
         if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+          currentYear = y;
+          currentMonth = m;
           currentDate = `${y}/${pad2(m)}/${pad2(d)}`;
           continue;
         }
@@ -2290,28 +2310,50 @@ function parseAndSaveQuickLog(rawText, targetDate) {
 }
 
 /**
- * 讀取整月每日消費流水（合併分頁 9 一般速記 + 分頁 7 信用卡消費動態狀態）
- * @param {string} yearMonth 格式 "YYYY-MM"（如 "2026-12"，預設當月）
+ * 讀取整週期每日消費流水（每月 06 日 ～ 次月 05 日，合併分頁 9 一般速記 + 分頁 7 信用卡消費動態狀態）
+ * @param {string} cycleYearMonth 週期起始月份，格式 "YYYY-MM"（如 "2026-11" 代表 2026/11/06 - 2026/12/05；未傳則依今日日期自動判定）
  * @returns {Object}
  */
-function getMonthlyDailyLogs(yearMonth) {
+function getMonthlyDailyLogs(cycleYearMonth) {
   try {
     const ss = getSpreadsheet();
     if (!ss) throw new Error('無法取得試算表實例');
 
     const tz = Session.getScriptTimeZone() || 'Asia/Taipei';
     const now = new Date();
-    let targetYear = parseInt(Utilities.formatDate(now, tz, 'yyyy'), 10);
-    let targetMonth = parseInt(Utilities.formatDate(now, tz, 'MM'), 10);
+    const todayYear = parseInt(Utilities.formatDate(now, tz, 'yyyy'), 10);
+    const todayMonth = parseInt(Utilities.formatDate(now, tz, 'MM'), 10);
+    const todayDay = parseInt(Utilities.formatDate(now, tz, 'dd'), 10);
 
-    if (yearMonth && /^\d{4}-\d{1,2}$/.test(String(yearMonth).trim())) {
-      const ymParts = String(yearMonth).trim().split('-');
+    // 預設依今日日期判定所屬週期：>= 6 號歸屬當月週期，<= 5 號歸屬上月開啟之週期
+    let targetYear = todayYear;
+    let targetMonth = todayMonth;
+    if (todayDay <= 5) {
+      if (targetMonth === 1) {
+        targetYear -= 1;
+        targetMonth = 12;
+      } else {
+        targetMonth -= 1;
+      }
+    }
+
+    if (cycleYearMonth && /^\d{4}-\d{1,2}$/.test(String(cycleYearMonth).trim())) {
+      const ymParts = String(cycleYearMonth).trim().split('-');
       targetYear = parseInt(ymParts[0], 10);
       targetMonth = parseInt(ymParts[1], 10);
     }
 
     const pad2 = n => (n < 10 ? '0' + n : String(n));
     const normalizedYM = `${targetYear}-${pad2(targetMonth)}`;
+
+    // 計算週期起訖日：當月 06 日 ～ 次月 05 日（12 月自動跨年為隔年 01/05）
+    const endYear = targetMonth === 12 ? targetYear + 1 : targetYear;
+    const endMonth = targetMonth === 12 ? 1 : targetMonth + 1;
+    const startYMD = `${targetYear}/${pad2(targetMonth)}/06`;
+    const endYMD = `${endYear}/${pad2(endMonth)}/05`;
+    const cycleRangeLabel = `${startYMD} - ${endYMD}`;
+    const cycleShortLabel = `${pad2(targetMonth)}/06 ~ ${pad2(endMonth)}/05`;
+
     const dayMap = {};
 
     const ensureDayBucket = (dateInfo) => {
@@ -2333,7 +2375,7 @@ function getMonthlyDailyLogs(yearMonth) {
     let monthlyReimbursed = 0;
     let totalCount = 0;
 
-    // 1. 讀取「9. 每日消費流水」
+    // 1. 讀取「9. 每日消費流水」中落於 [startYMD, endYMD] 之紀錄
     const dailySheet = ensureDailyLogSheet_(ss);
     const dailyLastRow = dailySheet.getLastRow();
     if (dailyLastRow >= 2) {
@@ -2341,7 +2383,7 @@ function getMonthlyDailyLogs(yearMonth) {
       for (let i = 0; i < dailyValues.length; i++) {
         const row = dailyValues[i];
         const dateInfo = normalizeDateInfo_(row[0]);
-        if (!dateInfo || dateInfo.year !== targetYear || dateInfo.month !== targetMonth) continue;
+        if (!dateInfo || dateInfo.ymd < startYMD || dateInfo.ymd > endYMD) continue;
 
         const item = String(row[1] || '').trim();
         const amount = Number(row[2]) || 0;
@@ -2377,7 +2419,7 @@ function getMonthlyDailyLogs(yearMonth) {
       }
     }
 
-    // 2. 讀取「7. 信用卡消費明細」並依 H 欄狀態動態組裝顯示字串
+    // 2. 讀取「7. 信用卡消費明細」中落於 [startYMD, endYMD] 之紀錄並依 H 欄狀態動態組裝顯示字串
     const ccSheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
     if (ccSheet) {
       const ccLastRow = ccSheet.getLastRow();
@@ -2386,7 +2428,7 @@ function getMonthlyDailyLogs(yearMonth) {
         for (let i = 0; i < ccValues.length; i++) {
           const row = ccValues[i];
           const dateInfo = normalizeDateInfo_(row[1]); // B 欄：消費日期
-          if (!dateInfo || dateInfo.year !== targetYear || dateInfo.month !== targetMonth) continue;
+          if (!dateInfo || dateInfo.ymd < startYMD || dateInfo.ymd > endYMD) continue;
 
           const bank = String(row[2] || '').trim();
           const card = String(row[3] || '').trim();
@@ -2429,7 +2471,7 @@ function getMonthlyDailyLogs(yearMonth) {
       }
     }
 
-    // 按日期升冪排列 (1 日 ➔ 31 日)
+    // 依真實日期升冪排列 (MM/06 ➔ (MM+1)/05)
     const days = Object.keys(dayMap)
       .sort((a, b) => a.localeCompare(b))
       .map(key => {
@@ -2441,6 +2483,10 @@ function getMonthlyDailyLogs(yearMonth) {
     return {
       success: true,
       yearMonth: normalizedYM,
+      cycleStart: startYMD,
+      cycleEnd: endYMD,
+      cycleRangeLabel: cycleRangeLabel,
+      cycleShortLabel: cycleShortLabel,
       monthlyTotalExpense: Math.round(monthlyTotalExpense * 100) / 100,
       monthlyReimbursed: Math.round(monthlyReimbursed * 100) / 100,
       totalCount: totalCount,

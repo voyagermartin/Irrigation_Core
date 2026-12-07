@@ -1205,11 +1205,25 @@
       gap: 8px;
     }
 
+    .ql-month-titles {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      line-height: 1.25;
+    }
+
     .ql-month-label {
-      font-size: 1rem;
+      font-size: 0.96rem;
       font-weight: 800;
       color: #f8fafc;
       letter-spacing: 0.3px;
+    }
+
+    .ql-cycle-range {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: #a5b4fc;
+      letter-spacing: 0.2px;
     }
 
     .ql-month-stats {
@@ -1854,22 +1868,25 @@
         </div>
       </div>
 
-      <!-- ================= 區塊四：⚡ 每日速記 (聊天室式整月帳本) ================= -->
+      <!-- ================= 區塊四：⚡ 每日速記 (聊天室式週期帳本：每月06日～次月05日) ================= -->
       <div id="panel-quicklog" class="hidden">
-        <!-- 頂部固定月份列與本月累計開銷 -->
+        <!-- 頂部固定週期列與本週期累計開銷 -->
         <div class="ql-month-bar">
           <div class="ql-month-nav">
-            <button type="button" class="ql-month-btn" onclick="changeQuickLogMonth(-1)" title="上個月">&lt;</button>
+            <button type="button" class="ql-month-btn" onclick="changeQuickLogMonth(-1)" title="上一個週期">&lt;</button>
             <div class="ql-month-center">
-              <span class="ql-month-label" id="ql-month-label">2026年 12月</span>
-              <button type="button" class="refresh-btn" style="width: 28px; height: 28px; font-size: 0.8rem;" onclick="loadMonthlyDailyLogs(true)" title="重新整理本月速記">
+              <div class="ql-month-titles">
+                <span class="ql-month-label" id="ql-month-label">2026年 12月週期</span>
+                <span class="ql-cycle-range" id="ql-cycle-range">12/06 ~ 01/05</span>
+              </div>
+              <button type="button" class="refresh-btn" style="width: 28px; height: 28px; font-size: 0.8rem;" onclick="loadMonthlyDailyLogs(true)" title="重新整理本週期速記">
                 <span id="ql-refresh-icon">🔄</span>
               </button>
             </div>
-            <button type="button" class="ql-month-btn" onclick="changeQuickLogMonth(1)" title="下個月">&gt;</button>
+            <button type="button" class="ql-month-btn" onclick="changeQuickLogMonth(1)" title="下一個週期">&gt;</button>
           </div>
           <div class="ql-month-stats">
-            <span class="ql-stat-badge">本月累計開銷 <strong id="ql-monthly-total">$ 0</strong></span>
+            <span class="ql-stat-badge">本週期累計開銷 <strong id="ql-monthly-total">$ 0</strong></span>
             <span class="ql-stat-sub" id="ql-monthly-sub">共 0 筆</span>
           </div>
         </div>
@@ -1877,10 +1894,10 @@
         <!-- 載入中提示 -->
         <div id="ql-loading" class="history-loading hidden">
           <div class="spinner history-spinner"></div>
-          <span>同步本月消費與刷卡紀錄中...</span>
+          <span>同步本週期消費與刷卡紀錄中...</span>
         </div>
 
-        <!-- 中間可滾動整月帳本時間軸 (1日 ➔ 31日，自動捲動至最底部) -->
+        <!-- 中間可滾動週期帳本時間軸 (06日 ➔ 次月05日，自動捲動至最底部) -->
         <div id="ql-timeline" class="ql-timeline">
           <!-- 由 JS 動態渲染 -->
         </div>
@@ -1949,6 +1966,27 @@
       const m = String(now.getMonth() + 1).padStart(2, '0');
       const d = String(now.getDate()).padStart(2, '0');
       return `${y}-${m}-${d}`;
+    }
+
+    // 依指定日期判定所屬結算週期起始月份 YYYY-MM（每月 06 日 ～ 次月 05 日）
+    function getCycleYMForDate(dateStr) {
+      const normalized = String(dateStr || getLocalTodayISO()).replace(/\//g, '-');
+      const parts = normalized.split('-');
+      let y = parseInt(parts[0], 10);
+      let m = parseInt(parts[1], 10);
+      const d = parseInt(parts[2], 10);
+      if (isNaN(y) || isNaN(m) || isNaN(d)) {
+        return getLocalTodayISO().slice(0, 7);
+      }
+      if (d <= 5) {
+        if (m === 1) {
+          y -= 1;
+          m = 12;
+        } else {
+          m -= 1;
+        }
+      }
+      return `${y}-${String(m).padStart(2, '0')}`;
     }
 
     // 切換頂部大頁籤 (新增記帳 / 餘額查詢 / 查詢紀錄 / 每日速記)
@@ -2035,7 +2073,7 @@
 
       const qlDateElem = document.getElementById('ql-date');
       if (qlDateElem) qlDateElem.value = today;
-      currentQuickLogYM = today.slice(0, 7);
+      currentQuickLogYM = getCycleYMForDate(today);
       updateQuickLogMonthLabel();
 
       // 載入帳戶選單與餘額
@@ -3383,16 +3421,27 @@
     // ⚡ 每日速記模組前端邏輯 (v1.6.0)
     // ========================================================================
 
-    function updateQuickLogMonthLabel() {
+    function updateQuickLogMonthLabel(serverRangeLabel) {
       const label = document.getElementById('ql-month-label');
-      if (!label || !currentQuickLogYM) return;
+      const rangeElem = document.getElementById('ql-cycle-range');
+      if (!currentQuickLogYM) return;
       const parts = currentQuickLogYM.split('-');
-      label.textContent = `${parts[0]}年 ${parts[1]}月`;
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const nextM = m === 12 ? 1 : m + 1;
+      const pad2 = n => String(n).padStart(2, '0');
+
+      if (label) {
+        label.textContent = `${y}年 ${pad2(m)}月週期`;
+      }
+      if (rangeElem) {
+        rangeElem.textContent = serverRangeLabel || `${pad2(m)}/06 ~ ${pad2(nextM)}/05`;
+      }
     }
 
     function changeQuickLogMonth(delta) {
       if (!currentQuickLogYM) {
-        currentQuickLogYM = getLocalTodayISO().slice(0, 7);
+        currentQuickLogYM = getCycleYMForDate(getLocalTodayISO());
       }
       const parts = currentQuickLogYM.split('-');
       const d = new Date(parseInt(parts[0], 10), parseInt(parts[1], 10) - 1 + delta, 1);
@@ -3405,7 +3454,7 @@
 
     function loadMonthlyDailyLogs(isManualRefresh = false) {
       if (!currentQuickLogYM) {
-        currentQuickLogYM = getLocalTodayISO().slice(0, 7);
+        currentQuickLogYM = getCycleYMForDate(getLocalTodayISO());
       }
       updateQuickLogMonthLabel();
 
@@ -3449,10 +3498,13 @@
 
       quickLogData = response;
       isQuickLogLoaded = true;
+      if (response.cycleRangeLabel) {
+        updateQuickLogMonthLabel(response.cycleRangeLabel);
+      }
       renderQuickLogTimeline(response);
 
       if (isManualRefresh) {
-        showToast('本月每日速記與刷卡狀態已同步！', 'success');
+        showToast('本週期每日速記與刷卡狀態已同步！', 'success');
       }
     }
 
@@ -3482,7 +3534,7 @@
 
       const days = data.days || [];
       if (days.length === 0) {
-        timeline.innerHTML = '<div class="empty-state">本月尚無消費速記或刷卡紀錄<br><span style="font-size:0.78rem; color:#64748b;">在下方輸入如 B-75 或 L-210+225 即可快速記帳 ⚡</span></div>';
+        timeline.innerHTML = '<div class="empty-state">本週期尚無消費速記或刷卡紀錄<br><span style="font-size:0.78rem; color:#64748b;">在下方輸入如 B-75 或 L-210+225 即可快速記帳 ⚡</span></div>';
         return;
       }
 
@@ -3615,10 +3667,10 @@
       const hasWarnings = response.warnings && response.warnings.length > 0;
       showToast(response.message || '已寫入每日速記！', hasWarnings ? 'error' : 'success');
 
-      // 若寫入的最後日期與目前檢視月份不同，自動切換至該月份
-      const targetYM = (response.lastDate ? response.lastDate.replace(/\//g, '-') : targetDate).slice(0, 7);
-      if (targetYM && targetYM !== currentQuickLogYM) {
-        currentQuickLogYM = targetYM;
+      // 若寫入的最後日期所屬週期與目前檢視週期不同，自動切換至該週期
+      const targetCycleYM = getCycleYMForDate(response.lastDate || targetDate);
+      if (targetCycleYM && targetCycleYM !== currentQuickLogYM) {
+        currentQuickLogYM = targetCycleYM;
         updateQuickLogMonthLabel();
       }
 
