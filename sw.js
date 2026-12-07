@@ -1,4 +1,4 @@
-const CACHE_NAME = 'irrigation-core-shell-v1.0.1';
+const CACHE_NAME = 'irrigation-core-shell-v1.0.2';
 const SHELL_ASSETS = [
   './',
   './index.html',
