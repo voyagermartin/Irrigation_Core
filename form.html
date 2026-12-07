@@ -1539,7 +1539,7 @@
     }
   </style>
 </head>
-<body>
+<body class="quicklog-active">
 
   <div class="app-container">
     <div class="app-header">
@@ -1547,9 +1547,9 @@
     </div>
 
     <div class="card">
-      <!-- 頂部頁籤切換：新增記帳 vs 餘額查詢 vs 查詢紀錄 vs 每日速記 -->
+      <!-- 頂部頁籤切換：新增記帳 vs 餘額查詢 vs 查詢紀錄 vs 每日速記 (預設) -->
       <div class="main-tabs">
-        <button type="button" class="main-tab-btn active" id="tab-nav-record" onclick="switchNavTab('record')">
+        <button type="button" class="main-tab-btn" id="tab-nav-record" onclick="switchNavTab('record')">
           <span class="main-tab-icon">📝</span>
           <span>新增記帳</span>
         </button>
@@ -1561,14 +1561,14 @@
           <span class="main-tab-icon">📜</span>
           <span>查詢紀錄</span>
         </button>
-        <button type="button" class="main-tab-btn" id="tab-nav-quicklog" onclick="switchNavTab('quicklog')">
+        <button type="button" class="main-tab-btn active" id="tab-nav-quicklog" onclick="switchNavTab('quicklog')">
           <span class="main-tab-icon">⚡</span>
           <span>每日速記</span>
         </button>
       </div>
 
       <!-- ================= 區塊一：新增記帳 ================= -->
-      <div id="panel-record">
+      <div id="panel-record" class="hidden">
         <!-- 模式切換 -->
         <div class="mode-tabs">
           <button type="button" class="tab-btn active" id="tab-single" onclick="switchMode('single')">單筆記帳</button>
@@ -1884,8 +1884,8 @@
         </div>
       </div>
 
-      <!-- ================= 區塊四：⚡ 每日速記 (聊天室式週期帳本：每月06日～次月05日) ================= -->
-      <div id="panel-quicklog" class="hidden">
+      <!-- ================= 區塊四：⚡ 每日速記 (預設首頁，聊天室式週期帳本：每月06日～次月05日) ================= -->
+      <div id="panel-quicklog">
         <!-- 頂部固定週期列與本週期累計開銷 -->
         <div class="ql-month-bar">
           <div class="ql-month-nav">
@@ -1922,7 +1922,7 @@
   </div>
 
   <!-- 每日速記：底部固定聊天室輸入列 (Sticky Footer) -->
-  <div id="ql-sticky-footer" class="ql-sticky-footer hidden">
+  <div id="ql-sticky-footer" class="ql-sticky-footer">
     <div class="ql-input-row">
       <input type="date" id="ql-date" class="ql-date-input" title="消費基準日期">
       <textarea id="ql-input" class="ql-text-input" rows="1" placeholder="速記如 B-75、L-210+225 或貼上多行..." onkeydown="handleQuickLogKeydown(event)"></textarea>
@@ -1952,7 +1952,7 @@
 
   <script>
     // 全域狀態
-    let currentNavTab = 'record'; // 'record' | 'balance' | 'history'
+    let currentNavTab = 'quicklog'; // 'quicklog' | 'record' | 'balance' | 'history'
     let currentMode = 'single'; // 'single' | 'transfer' | 'credit'
     let currentType = 'expense'; // 'expense' | 'income'
     let currentBalanceView = 'account'; // 'account' | 'purpose'
@@ -2092,7 +2092,8 @@
       currentQuickLogYM = getCycleYMForDate(today);
       updateQuickLogMonthLabel();
 
-      // 載入帳戶選單與餘額
+      // 預設首頁為「⚡ 每日速記」，進入即刻載入本週期流水，並背景預載帳戶選單與餘額
+      loadMonthlyDailyLogs();
       loadAccountOptions();
     });
 
