@@ -55,7 +55,7 @@
       display: flex;
       justify-content: center;
       align-items: flex-start;
-      padding: 16px;
+      padding: calc(8px + env(safe-area-inset-top, 0px)) 12px 16px 12px;
     }
 
     .app-container {
@@ -64,26 +64,23 @@
       margin: 0 auto;
     }
 
-    /* Header Styling */
+    /* Compact Left-Aligned Logo Header */
     .app-header {
-      text-align: center;
-      margin-bottom: 20px;
-      padding-top: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: flex-start;
+      margin-bottom: 8px;
+      padding: 2px 2px 0 2px;
+      min-height: 34px;
     }
 
-    .app-title {
-      font-size: 1.5rem;
-      font-weight: 700;
-      background: linear-gradient(90deg, #818cf8, #c084fc);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      letter-spacing: -0.5px;
-    }
-
-    .app-subtitle {
-      font-size: 0.85rem;
-      color: var(--text-secondary);
-      margin-top: 4px;
+    .app-logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      display: block;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45), 0 0 10px rgba(234, 179, 8, 0.22);
+      border: 1px solid rgba(255, 255, 255, 0.14);
     }
 
     /* Main Card Container */
@@ -93,7 +90,7 @@
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--card-border);
       border-radius: var(--radius-lg);
-      padding: 20px;
+      padding: 14px;
       box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.3), 0 8px 10px -6px rgba(0, 0, 0, 0.3);
     }
 
@@ -1137,16 +1134,32 @@
     }
 
     /* Quick Log (Chat-style Daily Ledger) Styles */
-    .main-tab-btn {
-      font-size: 0.78rem;
-      padding: 9px 2px;
-      gap: 2px;
+    .main-tabs {
+      margin-bottom: 14px;
+      padding: 5px;
+      gap: 5px;
     }
 
-    @media (max-width: 400px) {
+    .main-tab-btn {
+      flex-direction: column;
+      font-size: 0.84rem;
+      padding: 10px 4px;
+      gap: 3px;
+      line-height: 1.15;
+    }
+
+    .main-tab-icon {
+      font-size: 1.2rem;
+      line-height: 1;
+    }
+
+    @media (max-width: 380px) {
       .main-tab-btn {
-        font-size: 0.72rem;
-        padding: 8px 1px;
+        font-size: 0.78rem;
+        padding: 9px 2px;
+      }
+      .main-tab-icon {
+        font-size: 1.1rem;
       }
     }
 
@@ -1258,9 +1271,9 @@
     }
 
     .ql-timeline {
-      height: calc(100vh - 355px);
-      min-height: 290px;
-      max-height: 62vh;
+      height: calc(100vh - 285px);
+      min-height: 310px;
+      max-height: 70vh;
       overflow-y: auto;
       padding: 4px 4px 12px 4px;
       display: flex;
@@ -1530,24 +1543,27 @@
 
   <div class="app-container">
     <div class="app-header">
-      <h1 class="app-title">Irrigation_Core</h1>
-      <p class="app-subtitle">個人自動化資產與資金調度系統</p>
+      <img src="https://voyagermartin.github.io/Irrigation_Core/icon-192.png" alt="Irrigation_Core Logo" class="app-logo">
     </div>
 
     <div class="card">
       <!-- 頂部頁籤切換：新增記帳 vs 餘額查詢 vs 查詢紀錄 vs 每日速記 -->
       <div class="main-tabs">
         <button type="button" class="main-tab-btn active" id="tab-nav-record" onclick="switchNavTab('record')">
-          <span>📝 新增記帳</span>
+          <span class="main-tab-icon">📝</span>
+          <span>新增記帳</span>
         </button>
         <button type="button" class="main-tab-btn" id="tab-nav-balance" onclick="switchNavTab('balance')">
-          <span>💎 餘額查詢</span>
+          <span class="main-tab-icon">💎</span>
+          <span>餘額查詢</span>
         </button>
         <button type="button" class="main-tab-btn" id="tab-nav-history" onclick="switchNavTab('history')">
-          <span>📜 查詢紀錄</span>
+          <span class="main-tab-icon">📜</span>
+          <span>查詢紀錄</span>
         </button>
         <button type="button" class="main-tab-btn" id="tab-nav-quicklog" onclick="switchNavTab('quicklog')">
-          <span>⚡ 每日速記</span>
+          <span class="main-tab-icon">⚡</span>
+          <span>每日速記</span>
         </button>
       </div>
 
