@@ -455,6 +455,52 @@
       margin-bottom: 8px;
     }
 
+    /* Filtered Bank / Account Total Summary Bar */
+    .filtered-summary-bar {
+      margin-top: 12px;
+      padding: 10px 14px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(99, 102, 241, 0.14) 100%);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: var(--radius-sm);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .filtered-summary-left {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .filtered-summary-title {
+      font-size: 0.875rem;
+      font-weight: 700;
+      color: #f1f5f9;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .filtered-summary-count {
+      font-size: 0.725rem;
+      color: #94a3b8;
+    }
+
+    .filtered-summary-amount {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #34d399;
+      letter-spacing: -0.3px;
+      white-space: nowrap;
+    }
+
+    .filtered-summary-amount.negative {
+      color: #fca5a5;
+    }
+
     /* Balance List Cards */
     .balance-list-container {
       display: flex;
@@ -1320,6 +1366,8 @@
           <select id="filter-purpose" class="select-field" style="margin-top: 8px;" onchange="renderBalanceList()">
             <option value="">全部名目用途</option>
           </select>
+          <!-- 篩選條件總餘額摘要列 -->
+          <div id="balance-filtered-summary" class="filtered-summary-bar hidden"></div>
         </div>
 
         <!-- 帳戶餘額卡片清單 (依實體帳戶視角) -->
@@ -1851,6 +1899,29 @@
       }
       if (purposeFilter) {
         list = list.filter(item => item.purpose === purposeFilter);
+      }
+
+      // 更新篩選條件總餘額摘要列（選擇銀行或其他篩選條件時顯示）
+      const summaryElem = document.getElementById('balance-filtered-summary');
+      if (summaryElem) {
+        const hasFilter = Boolean(bankFilter || accountFilter || purposeFilter);
+        if (hasFilter && list.length > 0) {
+          const filteredTotal = list.reduce((sum, item) => sum + (Number(item.balance) || 0), 0);
+          const isTotalNeg = filteredTotal < 0;
+          const labelParts = [bankFilter, accountFilter, purposeFilter].filter(Boolean).join(' · ');
+          const icon = bankFilter ? '🏦' : '🔍';
+          summaryElem.innerHTML = `
+            <div class="filtered-summary-left">
+              <span class="filtered-summary-title">${icon} ${escapeHtml(labelParts)} 總餘額</span>
+              <span class="filtered-summary-count">共 ${list.length} 個項目</span>
+            </div>
+            <div class="filtered-summary-amount ${isTotalNeg ? 'negative' : ''}">${formatCurrency(filteredTotal)}</div>
+          `;
+          summaryElem.classList.remove('hidden');
+        } else {
+          summaryElem.classList.add('hidden');
+          summaryElem.innerHTML = '';
+        }
       }
 
       if (list.length === 0) {
