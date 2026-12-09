@@ -2112,7 +2112,94 @@ function parseQuickAmountExpr_(expr) {
 
 /**
  * 解析並儲存每日速記（支援單行或多行貼上）
- * 寫入「9. 每日消費流水」
+/**
+ * 解析單筆每日速記文字行（共用規則：三餐縮寫 B/L/D、+ 加總、/ 分帳、收到沖銷收回）
+ * @param {string} rawLine 單行速記文字
+ * @param {string} dateYMD 正規化日期 YYYY/MM/DD
+ * @returns {Object} { ok: true, entry } 或 { ok: false, warning }
+ */
+function parseSingleQuickLogLine_(rawLine, dateYMD) {
+  const line = String(rawLine || '').trim();
+  if (!line) {
+    return { ok: false, warning: '速記內容不可為空' };
+  }
+
+  const MEAL_MAP = {
+    'B': '早餐',
+    'L': '午餐',
+    'D': '晚餐'
+  };
+
+  // 代墊收回辨識（含「收到」字眼，如：以上收到1050）
+  if (line.indexOf('收到') !== -1) {
+    const afterReceived = line.slice(line.indexOf('收到') + 2);
+    const amtMatch = afterReceived.match(/(\d[\d,，.+\/]*)/) || line.match(/(\d[\d,，.+\/]*)/);
+    const amt = amtMatch ? parseQuickAmountExpr_(amtMatch[1]) : null;
+    if (amt && amt > 0) {
+      return {
+        ok: true,
+        entry: {
+          date: dateYMD,
+          item: '代墊收回',
+          amount: amt,
+          type: '沖銷收回',
+          raw: line
+        }
+      };
+    }
+    return { ok: false, warning: `「${line}」未偵測到收回金額，已略過` };
+  }
+
+  // 一般消費行解析（格式：項目-金額，如 B-75、L-210+225、D-846/1646、貝果-65）
+  let rawItem = '';
+  let amountPart = '';
+  const dashIdx = line.search(/[-－—]/);
+
+  if (dashIdx !== -1) {
+    rawItem = line.slice(0, dashIdx).trim();
+    amountPart = line.slice(dashIdx + 1).trim();
+  } else {
+    // 容錯：若以空白分隔品項與金額 (如「貝果 65」)
+    const spaceMatch = line.match(/^(.+?)\s+(\d[\d,，.+\/]*)$/);
+    if (spaceMatch) {
+      rawItem = spaceMatch[1].trim();
+      amountPart = spaceMatch[2].trim();
+    } else {
+      return { ok: false, warning: `「${line}」缺少金額或格式不符，已略過` };
+    }
+  }
+
+  if (!rawItem) {
+    return { ok: false, warning: `「${line}」缺少消費項目，已略過` };
+  }
+
+  const upperKey = rawItem.toUpperCase();
+  const itemName = MEAL_MAP[upperKey] || rawItem;
+
+  if (!amountPart) {
+    return { ok: false, warning: `「${line}」尚未填寫金額，已略過` };
+  }
+
+  const amount = parseQuickAmountExpr_(amountPart);
+  if (!amount || amount <= 0) {
+    return { ok: false, warning: `「${line}」無法解析有效金額，已略過` };
+  }
+
+  return {
+    ok: true,
+    entry: {
+      date: dateYMD,
+      item: itemName,
+      amount: amount,
+      type: '支出',
+      raw: line
+    }
+  };
+}
+
+/**
+ * 解析並儲存每日速記（支援單行或多行貼上）
+ * 寫入「9. 每日消費流水」並直接回傳含真實 rowIndex 之 addedItems 供前端樂觀更新補齊
  * @param {string} rawText 原始速記文字
  * @param {string} targetDate 目標基準日期 (YYYY-MM-DD 或 YYYY/MM/DD，預設今日)
  * @returns {Object}
@@ -2143,12 +2230,6 @@ function parseAndSaveQuickLog(rawText, targetDate) {
     const parsedEntries = [];
     const warnings = [];
 
-    const MEAL_MAP = {
-      'B': '早餐',
-      'L': '午餐',
-      'D': '晚餐'
-    };
-
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i].trim();
       if (!line) continue;
@@ -2168,13 +2249,10 @@ function parseAndSaveQuickLog(rawText, targetDate) {
         if (dateMatch[1]) {
           y = parseInt(dateMatch[1], 10);
         } else if (baseMonth === 12 && m === 1 && d <= 5) {
-          // 基準日為 12 月且遇到 01/01~01/05，自動進位至隔年
           y = baseYear + 1;
         } else if (baseMonth === 1 && baseDay <= 5 && m === 12 && d >= 6) {
-          // 基準日為 1 月初 (01/01~01/05) 且貼上 12/06~12/31，歸屬前一年 12 月
           y = baseYear - 1;
         } else if (currentMonth === 12 && m === 1 && d <= 5) {
-          // 同一次貼上中從 12 月跨入 01/01~01/05，年份自動進位
           y = currentYear + 1;
         } else {
           y = baseYear;
@@ -2187,79 +2265,20 @@ function parseAndSaveQuickLog(rawText, targetDate) {
         }
       }
 
-      // 3. 代墊收回辨識（含「收到」字眼，如：以上收到1050）
-      if (line.indexOf('收到') !== -1) {
-        const afterReceived = line.slice(line.indexOf('收到') + 2);
-        const amtMatch = afterReceived.match(/(\d[\d,，.+\/]*)/) || line.match(/(\d[\d,，.+\/]*)/);
-        const amt = amtMatch ? parseQuickAmountExpr_(amtMatch[1]) : null;
-        if (amt && amt > 0) {
-          parsedEntries.push({
-            date: currentDate,
-            item: '代墊收回',
-            amount: amt,
-            type: '沖銷收回',
-            raw: line
-          });
-        } else {
-          warnings.push(`「${line}」未偵測到收回金額，已略過`);
-        }
-        continue;
+      // 3. 單行消費 / 代墊收回解析
+      const parsed = parseSingleQuickLogLine_(line, currentDate);
+      if (parsed.ok) {
+        parsedEntries.push(parsed.entry);
+      } else if (parsed.warning) {
+        warnings.push(parsed.warning);
       }
-
-      // 4. 一般消費行解析（格式：項目-金額，如 B-75、L-210+225、D-846/1646、貝果-65）
-      let rawItem = '';
-      let amountPart = '';
-      const dashIdx = line.search(/[-－—]/);
-
-      if (dashIdx !== -1) {
-        rawItem = line.slice(0, dashIdx).trim();
-        amountPart = line.slice(dashIdx + 1).trim();
-      } else {
-        // 容錯：若以空白分隔品項與金額 (如「貝果 65」)
-        const spaceMatch = line.match(/^(.+?)\s+(\d[\d,，.+\/]*)$/);
-        if (spaceMatch) {
-          rawItem = spaceMatch[1].trim();
-          amountPart = spaceMatch[2].trim();
-        } else {
-          warnings.push(`「${line}」缺少金額或格式不符，已略過`);
-          continue;
-        }
-      }
-
-      if (!rawItem) {
-        warnings.push(`「${line}」缺少消費項目，已略過`);
-        continue;
-      }
-
-      // 三餐縮寫翻譯 (B/L/D，不分大小寫)
-      const upperKey = rawItem.toUpperCase();
-      const itemName = MEAL_MAP[upperKey] || rawItem;
-
-      // 無金額檢查 (如 B-)
-      if (!amountPart) {
-        warnings.push(`「${line}」尚未填寫金額，已略過`);
-        continue;
-      }
-
-      const amount = parseQuickAmountExpr_(amountPart);
-      if (!amount || amount <= 0) {
-        warnings.push(`「${line}」無法解析有效金額，已略過`);
-        continue;
-      }
-
-      parsedEntries.push({
-        date: currentDate,
-        item: itemName,
-        amount: amount,
-        type: '支出',
-        raw: line
-      });
     }
 
     if (parsedEntries.length === 0) {
       return {
         success: false,
         savedCount: 0,
+        addedItems: [],
         warnings: warnings,
         error: warnings.length > 0 ? warnings.join('；') : '未偵測到可寫入的消費紀錄'
       };
@@ -2287,17 +2306,33 @@ function parseAndSaveQuickLog(rawText, targetDate) {
 
     SpreadsheetApp.flush();
 
-    let msg = `已寫入 ${parsedEntries.length} 筆每日速記`;
+    // 組裝回傳物件，每筆附上真實試算表列號 rowIndex
+    const addedItems = parsedEntries.map((e, idx) => ({
+      rowIndex: startRow + idx,
+      source: 'daily',
+      date: e.date,
+      item: e.item,
+      amount: e.amount,
+      type: e.type,
+      raw: e.raw,
+      displayText: e.raw || `${e.item}-${e.amount}`,
+      isCreditCard: false,
+      isPending: false,
+      isReimburse: e.type === '沖銷收回'
+    }));
+
+    let msg = `已寫入 ${addedItems.length} 筆每日速記`;
     if (warnings.length > 0) {
       msg += `（提醒：${warnings.join('；')}）`;
     }
 
     return {
       success: true,
-      savedCount: parsedEntries.length,
-      savedItems: parsedEntries,
+      savedCount: addedItems.length,
+      addedItems: addedItems,
+      savedItems: addedItems,
       warnings: warnings,
-      lastDate: parsedEntries[parsedEntries.length - 1].date,
+      lastDate: addedItems[addedItems.length - 1].date,
       message: msg
     };
   } catch (error) {
@@ -2310,7 +2345,116 @@ function parseAndSaveQuickLog(rawText, targetDate) {
 }
 
 /**
+ * 更新「9. 每日消費流水」指定列之速記內容
+ * @param {number} rowIndex 試算表實際列號 (>= 2)
+ * @param {string} newRawText 新的原始速記字串
+ * @param {string} newDate 新的消費日期 (YYYY-MM-DD 或 YYYY/MM/DD)
+ * @returns {Object}
+ */
+function updateQuickLogRow(rowIndex, newRawText, newDate) {
+  try {
+    const idx = parseInt(rowIndex, 10);
+    if (isNaN(idx) || idx < 2) {
+      return { success: false, error: '無效的列號（必須 >= 2）' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ensureDailyLogSheet_(ss);
+    if (idx > sheet.getLastRow()) {
+      return { success: false, error: `找不到第 ${idx} 列資料，請重新整理後再試` };
+    }
+
+    const existingDateRaw = sheet.getRange(idx, 1).getValue();
+    const dateInfo = normalizeDateInfo_(newDate) || normalizeDateInfo_(existingDateRaw);
+    if (!dateInfo) {
+      return { success: false, error: '日期格式無效' };
+    }
+
+    const parsed = parseSingleQuickLogLine_(newRawText, dateInfo.ymd);
+    if (!parsed.ok) {
+      return { success: false, error: parsed.warning || '無法解析新的速記內容' };
+    }
+
+    const entry = parsed.entry;
+    sheet.getRange(idx, 1, 1, 5).setValues([[
+      entry.date,
+      entry.item,
+      entry.amount,
+      entry.type,
+      entry.raw
+    ]]);
+    sheet.getRange(idx, 1).setNumberFormat('yyyy/mm/dd');
+    sheet.getRange(idx, 3).setNumberFormat('#,##0');
+    SpreadsheetApp.flush();
+
+    const updatedItem = {
+      rowIndex: idx,
+      source: 'daily',
+      date: entry.date,
+      item: entry.item,
+      amount: entry.amount,
+      type: entry.type,
+      raw: entry.raw,
+      displayText: entry.raw || `${entry.item}-${entry.amount}`,
+      isCreditCard: false,
+      isPending: false,
+      isReimburse: entry.type === '沖銷收回'
+    };
+
+    return {
+      success: true,
+      updatedItem: updatedItem,
+      message: '已更新速記內容！'
+    };
+  } catch (error) {
+    Logger.log('updateQuickLogRow 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '更新速記失敗'
+    };
+  }
+}
+
+/**
+ * 刪除「9. 每日消費流水」指定列
+ * @param {number} rowIndex 試算表實際列號 (>= 2)
+ * @returns {Object}
+ */
+function deleteQuickLogRow(rowIndex) {
+  try {
+    const idx = parseInt(rowIndex, 10);
+    if (isNaN(idx) || idx < 2) {
+      return { success: false, error: '無效的列號（必須 >= 2）' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ensureDailyLogSheet_(ss);
+    if (idx > sheet.getLastRow()) {
+      return { success: false, error: `找不到第 ${idx} 列資料，請重新整理後再試` };
+    }
+
+    sheet.deleteRow(idx);
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      deletedRowIndex: idx,
+      message: '已刪除該筆速記！'
+    };
+  } catch (error) {
+    Logger.log('deleteQuickLogRow 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '刪除速記失敗'
+    };
+  }
+}
+
+/**
  * 讀取整週期每日消費流水（每月 06 日 ～ 次月 05 日，合併分頁 9 一般速記 + 分頁 7 信用卡消費動態狀態）
+ * 全面採用 getDataRange().getValues() 一次性讀取並於記憶體內過濾以極大化效能
  * @param {string} cycleYearMonth 週期起始月份，格式 "YYYY-MM"（如 "2026-11" 代表 2026/11/06 - 2026/12/05；未傳則依今日日期自動判定）
  * @returns {Object}
  */
@@ -2375,99 +2519,95 @@ function getMonthlyDailyLogs(cycleYearMonth) {
     let monthlyReimbursed = 0;
     let totalCount = 0;
 
-    // 1. 讀取「9. 每日消費流水」中落於 [startYMD, endYMD] 之紀錄
+    // 1. 一次性讀取「9. 每日消費流水」並於記憶體內過濾 [startYMD, endYMD]
     const dailySheet = ensureDailyLogSheet_(ss);
-    const dailyLastRow = dailySheet.getLastRow();
-    if (dailyLastRow >= 2) {
-      const dailyValues = dailySheet.getRange(2, 1, dailyLastRow - 1, 5).getValues();
-      for (let i = 0; i < dailyValues.length; i++) {
-        const row = dailyValues[i];
-        const dateInfo = normalizeDateInfo_(row[0]);
-        if (!dateInfo || dateInfo.ymd < startYMD || dateInfo.ymd > endYMD) continue;
+    const dailyAllValues = dailySheet.getDataRange().getValues();
+    for (let i = 1; i < dailyAllValues.length; i++) {
+      const row = dailyAllValues[i];
+      const dateInfo = normalizeDateInfo_(row[0]);
+      if (!dateInfo || dateInfo.ymd < startYMD || dateInfo.ymd > endYMD) continue;
 
-        const item = String(row[1] || '').trim();
-        const amount = Number(row[2]) || 0;
-        const type = String(row[3] || '').trim() || '支出';
-        const raw = String(row[4] || '').trim();
-        if (!item && amount === 0) continue;
+      const item = String(row[1] || '').trim();
+      const amount = Number(row[2]) || 0;
+      const type = String(row[3] || '').trim() || '支出';
+      const raw = String(row[4] || '').trim();
+      if (!item && amount === 0) continue;
 
-        const bucket = ensureDayBucket(dateInfo);
-        const isReimburse = (type === '沖銷收回');
+      const bucket = ensureDayBucket(dateInfo);
+      const isReimburse = (type === '沖銷收回');
 
-        bucket.entries.push({
-          source: 'daily',
-          date: dateInfo.ymd,
-          item: item,
-          amount: amount,
-          type: type,
-          raw: raw,
-          displayText: raw || `${item}-${amount}`,
-          isCreditCard: false,
-          isPending: false,
-          isReimburse: isReimburse
-        });
+      bucket.entries.push({
+        rowIndex: i + 1, // 試算表實際列號 (1-indexed，i=1 即第 2 列)
+        source: 'daily',
+        date: dateInfo.ymd,
+        item: item,
+        amount: amount,
+        type: type,
+        raw: raw,
+        displayText: raw || `${item}-${amount}`,
+        isCreditCard: false,
+        isPending: false,
+        isReimburse: isReimburse
+      });
 
-        if (isReimburse) {
-          bucket.dayTotal -= amount;
-          monthlyTotalExpense -= amount;
-          monthlyReimbursed += amount;
-        } else {
-          bucket.dayTotal += amount;
-          monthlyTotalExpense += amount;
-        }
-        totalCount++;
+      if (isReimburse) {
+        bucket.dayTotal -= amount;
+        monthlyTotalExpense -= amount;
+        monthlyReimbursed += amount;
+      } else {
+        bucket.dayTotal += amount;
+        monthlyTotalExpense += amount;
       }
+      totalCount++;
     }
 
-    // 2. 讀取「7. 信用卡消費明細」中落於 [startYMD, endYMD] 之紀錄並依 H 欄狀態動態組裝顯示字串
+    // 2. 一次性讀取「7. 信用卡消費明細」並於記憶體內過濾 [startYMD, endYMD]
     const ccSheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
     if (ccSheet) {
-      const ccLastRow = ccSheet.getLastRow();
-      if (ccLastRow >= 2) {
-        const ccValues = ccSheet.getRange(2, 1, ccLastRow - 1, 12).getValues();
-        for (let i = 0; i < ccValues.length; i++) {
-          const row = ccValues[i];
-          const dateInfo = normalizeDateInfo_(row[1]); // B 欄：消費日期
-          if (!dateInfo || dateInfo.ymd < startYMD || dateInfo.ymd > endYMD) continue;
+      const ccAllValues = ccSheet.getDataRange().getValues();
+      for (let i = 1; i < ccAllValues.length; i++) {
+        const row = ccAllValues[i];
+        const dateInfo = normalizeDateInfo_(row[1]); // B 欄：消費日期
+        if (!dateInfo || dateInfo.ymd < startYMD || dateInfo.ymd > endYMD) continue;
 
-          const bank = String(row[2] || '').trim();
-          const card = String(row[3] || '').trim();
-          const item = String(row[4] || '').trim();
-          const channel = String(row[5] || '').trim();
-          const amount = Number(row[6]) || 0;
-          const status = String(row[7] || '').trim() || '待撥款';
-          const note = String(row[11] || '').trim();
+        const bank = String(row[2] || '').trim();
+        const card = String(row[3] || '').trim();
+        const item = String(row[4] || '').trim();
+        const channel = String(row[5] || '').trim();
+        const amount = Number(row[6]) || 0;
+        const status = String(row[7] || '').trim() || '待撥款';
+        const note = String(row[11] || '').trim();
 
-          if (!bank && !card && !item && amount === 0) continue;
+        if (!bank && !card && !item && amount === 0) continue;
 
-          const isPending = (status === '待撥款');
-          const cardLabel = card || bank;
-          const payMethod = channel ? `${channel}+${cardLabel}` : cardLabel;
-          const suffix = isPending ? '-' : '-存';
-          const displayText = `*${item || '刷卡'}-${payMethod}-${amount}${suffix}`;
+        const isPending = (status === '待撥款');
+        const cardLabel = card || bank;
+        const payMethod = channel ? `${channel}+${cardLabel}` : cardLabel;
+        const suffix = isPending ? '-' : '-存';
+        const displayText = `*${item || '刷卡'}-${payMethod}-${amount}${suffix}`;
 
-          const bucket = ensureDayBucket(dateInfo);
-          bucket.entries.push({
-            source: 'credit',
-            date: dateInfo.ymd,
-            item: item || '刷卡',
-            amount: amount,
-            type: '支出',
-            raw: displayText,
-            displayText: displayText,
-            channel: channel,
-            card: cardLabel,
-            status: status,
-            note: note,
-            isCreditCard: true,
-            isPending: isPending,
-            isReimburse: false
-          });
+        const bucket = ensureDayBucket(dateInfo);
+        bucket.entries.push({
+          rowIndex: i + 1,
+          source: 'credit',
+          date: dateInfo.ymd,
+          item: item || '刷卡',
+          amount: amount,
+          type: '支出',
+          raw: displayText,
+          displayText: displayText,
+          channel: channel,
+          card: cardLabel,
+          status: status,
+          note: note,
+          isCreditCard: true,
+          isPending: isPending,
+          isReimburse: false
+        });
 
-          bucket.dayTotal += amount;
-          monthlyTotalExpense += amount;
-          totalCount++;
-        }
+        bucket.dayTotal += amount;
+        monthlyTotalExpense += amount;
+        totalCount++;
       }
     }
 

@@ -1533,6 +1533,140 @@
       cursor: not-allowed;
     }
 
+    /* Long-Press Editable Entry & Optimistic Sync Feedback */
+    .ql-entry-row.ql-editable {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .ql-entry-row.ql-pressing {
+      transform: scale(0.98);
+      border-color: rgba(129, 140, 248, 0.75) !important;
+      background: rgba(99, 102, 241, 0.18) !important;
+    }
+
+    .ql-entry-row.ql-syncing {
+      opacity: 0.75;
+      border-style: dashed;
+    }
+
+    .ql-sync-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      color: #93c5fd;
+      margin-left: 4px;
+      font-weight: 600;
+    }
+
+    /* Quick Log Edit / Delete Bottom Sheet Modal */
+    .ql-modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 1200;
+      display: flex;
+      justify-content: center;
+      align-items: flex-end;
+      padding: 12px;
+      animation: qlFadeIn 0.18s ease-out;
+    }
+
+    @keyframes qlFadeIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+
+    .ql-modal-sheet {
+      width: 100%;
+      max-width: 480px;
+      background: #1e293b;
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      border-radius: 20px;
+      padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px)) 18px;
+      box-shadow: 0 -10px 35px rgba(0, 0, 0, 0.65);
+      animation: qlSheetUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    @keyframes qlSheetUp {
+      from { transform: translateY(28px); opacity: 0.6; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .ql-modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+
+    .ql-modal-title {
+      font-size: 1rem;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+
+    .ql-modal-hint {
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    .ql-modal-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 16px;
+    }
+
+    .ql-btn-save {
+      grid-column: 1 / -1;
+      padding: 12px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ql-btn-delete {
+      padding: 10px;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      border-radius: var(--radius-sm);
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      font-size: 0.88rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .ql-btn-cancel {
+      padding: 10px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-sm);
+      background: rgba(15, 23, 42, 0.6);
+      color: #cbd5e1;
+      font-size: 0.88rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .ql-btn-save:disabled,
+    .ql-btn-delete:disabled,
+    .ql-btn-cancel:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
     /* Helper utility classes */
     .hidden {
       display: none !important;
@@ -1933,6 +2067,32 @@
     </div>
   </div>
 
+  <!-- 每日速記：長按 500ms 編輯 / 刪除 Bottom Sheet 彈窗 -->
+  <div id="ql-edit-modal" class="ql-modal-overlay hidden" onclick="onQuickLogModalBackdropClick(event)">
+    <div class="ql-modal-sheet" onclick="event.stopPropagation()">
+      <div class="ql-modal-header">
+        <span class="ql-modal-title">✏️ 編輯每日速記</span>
+        <span class="ql-modal-hint" id="ql-edit-row-label">第 - 列</span>
+      </div>
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label class="form-label" for="ql-edit-date">消費日期</label>
+        <input type="date" id="ql-edit-date" class="input-field">
+      </div>
+      <div class="form-group" style="margin-bottom: 4px;">
+        <label class="form-label" for="ql-edit-raw">原始速記字串（支援 B/L/D、+、/、收到）</label>
+        <input type="text" id="ql-edit-raw" class="input-field" placeholder="例如：L-210+225">
+      </div>
+      <div class="ql-modal-actions">
+        <button type="button" id="ql-edit-save-btn" class="ql-btn-save" onclick="saveQuickLogEdit()">
+          <span id="ql-edit-spinner" class="spinner btn-spinner hidden"></span>
+          <span id="ql-edit-save-text">💾 儲存修改</span>
+        </button>
+        <button type="button" id="ql-edit-delete-btn" class="ql-btn-delete" onclick="confirmDeleteQuickLog()">🗑️ 刪除此筆</button>
+        <button type="button" id="ql-edit-cancel-btn" class="ql-btn-cancel" onclick="closeQuickLogEditModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 信用卡手機端批次撥款浮動操作列 -->
   <div id="cc-batch-bar" class="batch-bar hidden">
     <div class="batch-bar-info">
@@ -1973,7 +2133,9 @@
     let isCreditHistoryLoaded = false;
     let currentQuickLogYM = ''; // 'YYYY-MM'
     let quickLogData = null;
+    let quickLogCache = {}; // { 'YYYY-MM': cycleData }
     let isQuickLogLoaded = false;
+    let editingQuickLogRowIndex = null;
 
     // 取得本地今日日期 YYYY-MM-DD (避免 UTC 時差)
     function getLocalTodayISO() {
@@ -2093,6 +2255,7 @@
       updateQuickLogMonthLabel();
 
       // 預設首頁為「⚡ 每日速記」，進入即刻載入本週期流水，並背景預載帳戶選單與餘額
+      initQuickLogLongPress_();
       loadMonthlyDailyLogs();
       loadAccountOptions();
     });
@@ -2943,7 +3106,8 @@
         if (isCreditHistoryLoaded) {
           loadCreditCardTransactions();
         }
-        // 標記每日速記需重新同步最新刷卡紀錄
+        // 標記每日速記需重新同步最新刷卡紀錄（清除快取）
+        quickLogCache = {};
         isQuickLogLoaded = false;
       } else {
         showToast(response ? response.error : '寫入失敗', 'error');
@@ -3376,7 +3540,8 @@
         updateBatchBar();
         // 自動刷新明細與名目看板
         loadCreditCardTransactions(true);
-        // 標記每日速記需重新同步信用卡撥款狀態 (- ➔ -存)
+        // 標記每日速記需重新同步信用卡撥款狀態 (- ➔ -存)（清除快取）
+        quickLogCache = {};
         isQuickLogLoaded = false;
         // 也重新整理帳戶餘額
         loadAccountOptions();
@@ -3435,8 +3600,245 @@
     }
 
     // ========================================================================
-    // ⚡ 每日速記模組前端邏輯 (v1.6.0)
+    // ⚡ 每日速記模組前端邏輯 (v1.6.2：樂觀更新 + 本地快取 + 長按 500ms 編輯刪除)
     // ========================================================================
+
+    function buildEmptyCycleData_(cycleYM) {
+      const parts = cycleYM.split('-');
+      const y = parseInt(parts[0], 10);
+      const m = parseInt(parts[1], 10);
+      const endY = m === 12 ? y + 1 : y;
+      const endM = m === 12 ? 1 : m + 1;
+      const pad2 = n => String(n).padStart(2, '0');
+      const startYMD = `${y}/${pad2(m)}/06`;
+      const endYMD = `${endY}/${pad2(endM)}/05`;
+      return {
+        success: true,
+        yearMonth: cycleYM,
+        cycleStart: startYMD,
+        cycleEnd: endYMD,
+        cycleRangeLabel: `${startYMD} - ${endYMD}`,
+        cycleShortLabel: `${pad2(m)}/06 ~ ${pad2(endM)}/05`,
+        monthlyTotalExpense: 0,
+        monthlyReimbursed: 0,
+        totalCount: 0,
+        days: []
+      };
+    }
+
+    function recalculateQuickLogSummary_(data) {
+      if (!data) return;
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+      const pad2 = n => String(n).padStart(2, '0');
+      let monthlyTotal = 0;
+      let monthlyReimb = 0;
+      let totalCount = 0;
+
+      // 移除空日並按日期升冪排序
+      data.days = (data.days || []).filter(day => day.entries && day.entries.length > 0);
+      data.days.sort((a, b) => a.date.localeCompare(b.date));
+
+      data.days.forEach(day => {
+        if (!day.shortDate || !day.weekday) {
+          const p = day.date.split('/');
+          const y = parseInt(p[0], 10);
+          const m = parseInt(p[1], 10);
+          const d = parseInt(p[2], 10);
+          day.shortDate = `${pad2(m)}/${pad2(d)}`;
+          day.weekday = weekdays[new Date(y, m - 1, d).getDay()];
+        }
+        let daySum = 0;
+        day.entries.forEach(e => {
+          const amt = Number(e.amount) || 0;
+          if (e.isReimburse) {
+            daySum -= amt;
+            monthlyTotal -= amt;
+            monthlyReimb += amt;
+          } else {
+            daySum += amt;
+            monthlyTotal += amt;
+          }
+          totalCount++;
+        });
+        day.dayTotal = Math.round(daySum * 100) / 100;
+      });
+
+      data.monthlyTotalExpense = Math.round(monthlyTotal * 100) / 100;
+      data.monthlyReimbursed = Math.round(monthlyReimb * 100) / 100;
+      data.totalCount = totalCount;
+    }
+
+    function insertEntriesIntoCycleData_(cycleData, entries) {
+      if (!cycleData || !entries || entries.length === 0) return;
+      const pad2 = n => String(n).padStart(2, '0');
+      const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+
+      entries.forEach(entry => {
+        let dayBucket = cycleData.days.find(d => d.date === entry.date);
+        if (!dayBucket) {
+          const p = entry.date.split('/');
+          const y = parseInt(p[0], 10);
+          const m = parseInt(p[1], 10);
+          const d = parseInt(p[2], 10);
+          dayBucket = {
+            date: entry.date,
+            shortDate: `${pad2(m)}/${pad2(d)}`,
+            weekday: weekdays[new Date(y, m - 1, d).getDay()],
+            dayTotal: 0,
+            entries: []
+          };
+          cycleData.days.push(dayBucket);
+        }
+        dayBucket.entries.push(entry);
+      });
+
+      recalculateQuickLogSummary_(cycleData);
+    }
+
+    // 前端本地規則解析器（與後端 parseAndSaveQuickLog 對齊，實現 0ms 樂觀更新）
+    function parseQuickAmountLocal_(expr) {
+      if (!expr) return null;
+      let cleaned = String(expr).replace(/[,，\s元$]/g, '').trim();
+      if (!cleaned) return null;
+      if (cleaned.indexOf('/') !== -1) cleaned = cleaned.split('/')[0].trim();
+      if (!cleaned) return null;
+      if (cleaned.indexOf('+') !== -1) {
+        const parts = cleaned.split('+');
+        let sum = 0;
+        let cnt = 0;
+        for (let i = 0; i < parts.length; i++) {
+          const p = parts[i].trim();
+          if (!p) continue;
+          if (!/^\d+(\.\d+)?$/.test(p)) return null;
+          sum += parseFloat(p);
+          cnt++;
+        }
+        return cnt > 0 ? Math.round(sum * 100) / 100 : null;
+      }
+      const m = cleaned.match(/^(\d+(?:\.\d+)?)/);
+      if (!m) return null;
+      const val = parseFloat(m[1]);
+      return !isNaN(val) && val > 0 ? Math.round(val * 100) / 100 : null;
+    }
+
+    function parseQuickLogLocal_(rawText, targetDate) {
+      const pad2 = n => String(n).padStart(2, '0');
+      const baseStr = String(targetDate || getLocalTodayISO()).replace(/\//g, '-');
+      const bp = baseStr.split('-');
+      const baseYear = parseInt(bp[0], 10);
+      const baseMonth = parseInt(bp[1], 10);
+      const baseDay = parseInt(bp[2], 10);
+
+      let currentYear = baseYear;
+      let currentMonth = baseMonth;
+      let currentDate = `${baseYear}/${pad2(baseMonth)}/${pad2(baseDay)}`;
+
+      const MEAL_MAP = { B: '早餐', L: '午餐', D: '晚餐' };
+      const lines = String(rawText).split(/\r?\n/);
+      const entries = [];
+      const warnings = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i].trim();
+        if (!line) continue;
+
+        if (/^[-=─━\s]*(\(\s*\)結\(\s*\))?[-=─━\s]*$/.test(line) &&
+            (line.indexOf('-') !== -1 || line.indexOf('─') !== -1 || line.indexOf('結') !== -1 || line.indexOf('=') !== -1)) {
+          continue;
+        }
+
+        const dateMatch = line.match(/^(?:(\d{4})[\/\-])?(\d{1,2})[\/\-](\d{1,2})(?:\s*[\(（]?[日一二三四五六週星期]{1,2}[\)）]?)?$/);
+        if (dateMatch) {
+          const m = parseInt(dateMatch[2], 10);
+          const d = parseInt(dateMatch[3], 10);
+          let y;
+          if (dateMatch[1]) {
+            y = parseInt(dateMatch[1], 10);
+          } else if (baseMonth === 12 && m === 1 && d <= 5) {
+            y = baseYear + 1;
+          } else if (baseMonth === 1 && baseDay <= 5 && m === 12 && d >= 6) {
+            y = baseYear - 1;
+          } else if (currentMonth === 12 && m === 1 && d <= 5) {
+            y = currentYear + 1;
+          } else {
+            y = baseYear;
+          }
+          if (m >= 1 && m <= 12 && d >= 1 && d <= 31) {
+            currentYear = y;
+            currentMonth = m;
+            currentDate = `${y}/${pad2(m)}/${pad2(d)}`;
+            continue;
+          }
+        }
+
+        if (line.indexOf('收到') !== -1) {
+          const after = line.slice(line.indexOf('收到') + 2);
+          const am = after.match(/(\d[\d,，.+\/]*)/) || line.match(/(\d[\d,，.+\/]*)/);
+          const amt = am ? parseQuickAmountLocal_(am[1]) : null;
+          if (amt && amt > 0) {
+            entries.push({
+              source: 'daily',
+              date: currentDate,
+              item: '代墊收回',
+              amount: amt,
+              type: '沖銷收回',
+              raw: line,
+              displayText: line,
+              isCreditCard: false,
+              isPending: false,
+              isReimburse: true
+            });
+          } else {
+            warnings.push(`「${line}」未偵測到收回金額，已略過`);
+          }
+          continue;
+        }
+
+        let rawItem = '';
+        let amountPart = '';
+        const dashIdx = line.search(/[-－—]/);
+        if (dashIdx !== -1) {
+          rawItem = line.slice(0, dashIdx).trim();
+          amountPart = line.slice(dashIdx + 1).trim();
+        } else {
+          const sm = line.match(/^(.+?)\s+(\d[\d,，.+\/]*)$/);
+          if (sm) {
+            rawItem = sm[1].trim();
+            amountPart = sm[2].trim();
+          } else {
+            warnings.push(`「${line}」缺少金額或格式不符，已略過`);
+            continue;
+          }
+        }
+
+        if (!rawItem || !amountPart) {
+          warnings.push(`「${line}」尚未填寫完整金額，已略過`);
+          continue;
+        }
+
+        const itemName = MEAL_MAP[rawItem.toUpperCase()] || rawItem;
+        const amt = parseQuickAmountLocal_(amountPart);
+        if (!amt || amt <= 0) {
+          warnings.push(`「${line}」無法解析有效金額，已略過`);
+          continue;
+        }
+
+        entries.push({
+          source: 'daily',
+          date: currentDate,
+          item: itemName,
+          amount: amt,
+          type: '支出',
+          raw: line,
+          displayText: line,
+          isCreditCard: false,
+          isPending: false,
+          isReimburse: false
+        });
+      }
+
+      return { entries, warnings };
+    }
 
     function updateQuickLogMonthLabel(serverRangeLabel) {
       const label = document.getElementById('ql-month-label');
@@ -3466,7 +3868,17 @@
       const m = String(d.getMonth() + 1).padStart(2, '0');
       currentQuickLogYM = `${y}-${m}`;
       updateQuickLogMonthLabel();
-      loadMonthlyDailyLogs();
+
+      // 若該週期已有本地快取，即時秒開渲染
+      if (quickLogCache[currentQuickLogYM]) {
+        quickLogData = quickLogCache[currentQuickLogYM];
+        if (quickLogData.cycleRangeLabel) {
+          updateQuickLogMonthLabel(quickLogData.cycleRangeLabel);
+        }
+        renderQuickLogTimeline(quickLogData, true);
+      } else {
+        loadMonthlyDailyLogs();
+      }
     }
 
     function loadMonthlyDailyLogs(isManualRefresh = false) {
@@ -3475,34 +3887,28 @@
       }
       updateQuickLogMonthLabel();
 
+      const targetYM = currentQuickLogYM;
       const loadingElem = document.getElementById('ql-loading');
       const refreshIcon = document.getElementById('ql-refresh-icon');
       const timeline = document.getElementById('ql-timeline');
 
       if (loadingElem) loadingElem.classList.remove('hidden');
       if (refreshIcon) refreshIcon.style.animation = 'spin 0.8s linear infinite';
-      if (!isManualRefresh && timeline) timeline.innerHTML = '';
+      if (!isManualRefresh && timeline && !quickLogCache[targetYM]) timeline.innerHTML = '';
 
       if (typeof google !== 'undefined' && google.script && google.script.run) {
         google.script.run
-          .withSuccessHandler(res => onMonthlyDailyLogsLoaded(res, isManualRefresh))
+          .withSuccessHandler(res => onMonthlyDailyLogsLoaded(res, isManualRefresh, targetYM))
           .withFailureHandler(onMonthlyDailyLogsFailed)
-          .getMonthlyDailyLogs(currentQuickLogYM);
+          .getMonthlyDailyLogs(targetYM);
       } else {
         setTimeout(() => {
-          onMonthlyDailyLogsLoaded({
-            success: true,
-            yearMonth: currentQuickLogYM,
-            monthlyTotalExpense: 0,
-            monthlyReimbursed: 0,
-            totalCount: 0,
-            days: []
-          }, isManualRefresh);
-        }, 300);
+          onMonthlyDailyLogsLoaded(buildEmptyCycleData_(targetYM), isManualRefresh, targetYM);
+        }, 250);
       }
     }
 
-    function onMonthlyDailyLogsLoaded(response, isManualRefresh) {
+    function onMonthlyDailyLogsLoaded(response, isManualRefresh, requestedYM) {
       const loadingElem = document.getElementById('ql-loading');
       const refreshIcon = document.getElementById('ql-refresh-icon');
       if (loadingElem) loadingElem.classList.add('hidden');
@@ -3513,12 +3919,17 @@
         return;
       }
 
-      quickLogData = response;
-      isQuickLogLoaded = true;
-      if (response.cycleRangeLabel) {
-        updateQuickLogMonthLabel(response.cycleRangeLabel);
+      const ymKey = response.yearMonth || requestedYM || currentQuickLogYM;
+      quickLogCache[ymKey] = response;
+
+      if (ymKey === currentQuickLogYM) {
+        quickLogData = response;
+        isQuickLogLoaded = true;
+        if (response.cycleRangeLabel) {
+          updateQuickLogMonthLabel(response.cycleRangeLabel);
+        }
+        renderQuickLogTimeline(response, true);
       }
-      renderQuickLogTimeline(response);
 
       if (isManualRefresh) {
         showToast('本週期每日速記與刷卡狀態已同步！', 'success');
@@ -3533,11 +3944,13 @@
       showToast('讀取每日速記失敗: ' + (error.message || error), 'error');
     }
 
-    function renderQuickLogTimeline(data) {
+    function renderQuickLogTimeline(data, shouldScrollToBottom = true) {
       const totalElem = document.getElementById('ql-monthly-total');
       const subElem = document.getElementById('ql-monthly-sub');
       const timeline = document.getElementById('ql-timeline');
       if (!timeline) return;
+
+      const prevScrollTop = timeline.scrollTop;
 
       if (totalElem) {
         totalElem.textContent = formatCurrency(data.monthlyTotalExpense || 0);
@@ -3551,7 +3964,7 @@
 
       const days = data.days || [];
       if (days.length === 0) {
-        timeline.innerHTML = '<div class="empty-state">本週期尚無消費速記或刷卡紀錄<br><span style="font-size:0.78rem; color:#64748b;">在下方輸入如 B-75 或 L-210+225 即可快速記帳 ⚡</span></div>';
+        timeline.innerHTML = '<div class="empty-state">本週期尚無消費速記或刷卡紀錄<br><span style="font-size:0.78rem; color:#64748b;">在下方輸入如 B-75 或 L-210+225 即可快速記帳 ⚡<br>長按速記項目 0.5 秒可修改或刪除</span></div>';
         return;
       }
 
@@ -3572,11 +3985,17 @@
             `;
           }
 
+          const syncCls = entry.isSyncing ? 'ql-syncing' : 'ql-editable';
+          const syncBadge = entry.isSyncing ? '<span class="ql-sync-badge">☁️ 同步中...</span>' : '';
+          const rowAttr = (!entry.isSyncing && entry.rowIndex)
+            ? `data-row-index="${entry.rowIndex}"`
+            : '';
+
           if (entry.isReimburse) {
             return `
-              <div class="ql-entry-row ql-entry-reimburse">
+              <div class="ql-entry-row ql-entry-reimburse ${syncCls}" ${rowAttr}>
                 <div class="ql-entry-left">
-                  <span class="ql-entry-main">💸 ${escapeHtml(entry.item)}</span>
+                  <span class="ql-entry-main">💸 ${escapeHtml(entry.item)}${syncBadge}</span>
                   ${entry.raw ? `<span class="ql-entry-raw">${escapeHtml(entry.raw)}</span>` : ''}
                 </div>
                 <div class="ql-entry-amount">-${formatCurrency(entry.amount)}</div>
@@ -3585,9 +4004,9 @@
           }
 
           return `
-            <div class="ql-entry-row">
+            <div class="ql-entry-row ${syncCls}" ${rowAttr}>
               <div class="ql-entry-left">
-                <span class="ql-entry-main">${escapeHtml(entry.item)}</span>
+                <span class="ql-entry-main">${escapeHtml(entry.item)}${syncBadge}</span>
                 ${entry.raw ? `<span class="ql-entry-raw">${escapeHtml(entry.raw)}</span>` : ''}
               </div>
               <div class="ql-entry-amount">${formatCurrency(entry.amount)}</div>
@@ -3609,7 +4028,11 @@
         `;
       }).join('');
 
-      scrollQuickLogToBottom();
+      if (shouldScrollToBottom) {
+        scrollQuickLogToBottom();
+      } else {
+        timeline.scrollTop = prevScrollTop;
+      }
     }
 
     function scrollQuickLogToBottom() {
@@ -3628,17 +4051,7 @@
       }
     }
 
-    function setQuickLogSubmitting(isSubmitting) {
-      const btn = document.getElementById('ql-send-btn');
-      const text = document.getElementById('ql-send-text');
-      const spinner = document.getElementById('ql-send-spinner');
-      const input = document.getElementById('ql-input');
-      if (btn) btn.disabled = isSubmitting;
-      if (input) input.disabled = isSubmitting;
-      if (text) text.textContent = isSubmitting ? '' : '送出';
-      if (spinner) spinner.classList.toggle('hidden', !isSubmitting);
-    }
-
+    // 樂觀更新（0ms 即時上屏）送出速記
     function submitQuickLog() {
       const input = document.getElementById('ql-input');
       const dateElem = document.getElementById('ql-date');
@@ -3652,52 +4065,452 @@
       }
 
       const targetDate = (dateElem && dateElem.value) ? dateElem.value : getLocalTodayISO();
-      setQuickLogSubmitting(true);
+      const localParsed = parseQuickLogLocal_(rawText, targetDate);
 
-      if (typeof google !== 'undefined' && google.script && google.script.run) {
-        google.script.run
-          .withSuccessHandler(res => onQuickLogSaved(res, targetDate))
-          .withFailureHandler(onQuickLogSaveFailed)
-          .parseAndSaveQuickLog(rawText, targetDate);
-      } else {
-        setTimeout(() => {
-          onQuickLogSaved({ success: true, savedCount: 1, message: '（模擬）已寫入 1 筆速記' }, targetDate);
-        }, 400);
-      }
-    }
-
-    function onQuickLogSaved(response, targetDate) {
-      setQuickLogSubmitting(false);
-      const input = document.getElementById('ql-input');
-
-      if (!response || !response.success) {
-        showToast(response ? response.error : '寫入速記失敗', 'error');
-        if (input) input.focus();
+      if (localParsed.entries.length === 0) {
+        showToast(localParsed.warnings.length > 0 ? localParsed.warnings.join('；') : '未偵測到有效的速記項目', 'error');
+        input.focus();
         return;
       }
 
-      if (input) {
-        input.value = '';
-        input.focus();
-      }
+      // 1. 立即清空輸入框並保持焦點（0ms 無延遲）
+      input.value = '';
+      input.focus();
 
-      const hasWarnings = response.warnings && response.warnings.length > 0;
-      showToast(response.message || '已寫入每日速記！', hasWarnings ? 'error' : 'success');
+      // 2. 建立樂觀暫存項目並依所屬週期即時渲染上屏
+      const batchId = 'tmp-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6);
+      const optimisticEntries = localParsed.entries.map((e, i) => ({
+        ...e,
+        tempId: `${batchId}-${i}`,
+        rowIndex: null,
+        isSyncing: true
+      }));
 
-      // 若寫入的最後日期所屬週期與目前檢視週期不同，自動切換至該週期
-      const targetCycleYM = getCycleYMForDate(response.lastDate || targetDate);
-      if (targetCycleYM && targetCycleYM !== currentQuickLogYM) {
+      const lastEntryDate = optimisticEntries[optimisticEntries.length - 1].date;
+      const targetCycleYM = getCycleYMForDate(lastEntryDate);
+
+      // 將樂觀項目插入各自對應的已快取週期（若為目標週期且未載入，暫以空殼承接）
+      const byCycle = {};
+      optimisticEntries.forEach(entry => {
+        const ym = getCycleYMForDate(entry.date);
+        if (!byCycle[ym]) byCycle[ym] = [];
+        byCycle[ym].push(entry);
+      });
+
+      Object.keys(byCycle).forEach(ym => {
+        if (quickLogCache[ym]) {
+          insertEntriesIntoCycleData_(quickLogCache[ym], byCycle[ym]);
+        } else if (ym === currentQuickLogYM) {
+          quickLogCache[ym] = quickLogData || buildEmptyCycleData_(ym);
+          insertEntriesIntoCycleData_(quickLogCache[ym], byCycle[ym]);
+        }
+      });
+
+      if (targetCycleYM !== currentQuickLogYM) {
         currentQuickLogYM = targetCycleYM;
         updateQuickLogMonthLabel();
+        if (quickLogCache[targetCycleYM]) {
+          quickLogData = quickLogCache[targetCycleYM];
+          renderQuickLogTimeline(quickLogData, true);
+        } else {
+          // 目標週期尚未載入，先暫渲染樂觀項目並背景補撈
+          const tempCycle = buildEmptyCycleData_(targetCycleYM);
+          insertEntriesIntoCycleData_(tempCycle, byCycle[targetCycleYM] || []);
+          quickLogData = tempCycle;
+          renderQuickLogTimeline(quickLogData, true);
+        }
+      } else if (quickLogCache[currentQuickLogYM]) {
+        quickLogData = quickLogCache[currentQuickLogYM];
+        renderQuickLogTimeline(quickLogData, true);
       }
 
-      // 立即重新載入整月帳本並自動捲動至底部
-      loadMonthlyDailyLogs();
+      // 若本地解析有部分提醒（如其中一行缺金額），先提示但不阻斷
+      if (localParsed.warnings.length > 0) {
+        showToast(`提醒：${localParsed.warnings.join('；')}`, 'error');
+      }
+
+      // 3. 背景非同步呼叫後端寫入，完成後直接補齊 rowIndex（無須二次重撈整表）
+      const tempIds = optimisticEntries.map(e => e.tempId);
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(res => onQuickLogOptimisticSynced(res, tempIds, targetCycleYM, rawText))
+          .withFailureHandler(err => onQuickLogOptimisticFailed(err, tempIds, rawText))
+          .parseAndSaveQuickLog(rawText, targetDate);
+      } else {
+        setTimeout(() => {
+          const mockAdded = optimisticEntries.map((e, i) => ({
+            ...e,
+            rowIndex: 2 + i,
+            isSyncing: false
+          }));
+          onQuickLogOptimisticSynced({
+            success: true,
+            savedCount: mockAdded.length,
+            addedItems: mockAdded,
+            warnings: localParsed.warnings,
+            message: `（模擬）已寫入 ${mockAdded.length} 筆速記`
+          }, tempIds, targetCycleYM, rawText);
+        }, 350);
+      }
     }
 
-    function onQuickLogSaveFailed(error) {
-      setQuickLogSubmitting(false);
-      showToast('速記寫入失敗: ' + (error.message || error), 'error');
+    function removeTempEntriesFromCaches_(tempIdSet) {
+      Object.keys(quickLogCache).forEach(ym => {
+        const c = quickLogCache[ym];
+        if (!c || !c.days) return;
+        c.days.forEach(day => {
+          day.entries = day.entries.filter(e => !e.tempId || !tempIdSet.has(e.tempId));
+        });
+        recalculateQuickLogSummary_(c);
+      });
+      if (quickLogData && quickLogData.days && !Object.values(quickLogCache).includes(quickLogData)) {
+        quickLogData.days.forEach(day => {
+          day.entries = day.entries.filter(e => !e.tempId || !tempIdSet.has(e.tempId));
+        });
+        recalculateQuickLogSummary_(quickLogData);
+      }
+    }
+
+    function onQuickLogOptimisticSynced(response, tempIds, targetCycleYM, originalRawText) {
+      const tempIdSet = new Set(tempIds);
+
+      if (!response || !response.success) {
+        removeTempEntriesFromCaches_(tempIdSet);
+        if (quickLogData) renderQuickLogTimeline(quickLogData, false);
+        const input = document.getElementById('ql-input');
+        if (input && !input.value) input.value = originalRawText;
+        showToast(response ? response.error : '寫入速記失敗，已還原', 'error');
+        return;
+      }
+
+      const addedItems = response.addedItems || [];
+      // 移除暫存項目，以含真實 rowIndex 的後端資料精準補齊快取
+      removeTempEntriesFromCaches_(tempIdSet);
+
+      const addedByCycle = {};
+      addedItems.forEach(item => {
+        const ym = getCycleYMForDate(item.date);
+        if (!addedByCycle[ym]) addedByCycle[ym] = [];
+        addedByCycle[ym].push({ ...item, isSyncing: false });
+      });
+
+      Object.keys(addedByCycle).forEach(ym => {
+        if (quickLogCache[ym]) {
+          insertEntriesIntoCycleData_(quickLogCache[ym], addedByCycle[ym]);
+        }
+      });
+
+      // 若目前停留在尚未完整快取的目標週期，才需補撈一次完整資料；否則直接無縫更新 UI
+      if (currentQuickLogYM === targetCycleYM && !quickLogCache[targetCycleYM]) {
+        loadMonthlyDailyLogs();
+      } else if (quickLogCache[currentQuickLogYM]) {
+        quickLogData = quickLogCache[currentQuickLogYM];
+        renderQuickLogTimeline(quickLogData, false);
+      }
+    }
+
+    function onQuickLogOptimisticFailed(error, tempIds, originalRawText) {
+      removeTempEntriesFromCaches_(new Set(tempIds));
+      if (quickLogData) renderQuickLogTimeline(quickLogData, false);
+      const input = document.getElementById('ql-input');
+      if (input && !input.value) input.value = originalRawText;
+      showToast('速記同步失敗: ' + (error.message || error), 'error');
+    }
+
+    // ========================================================================
+    // 🖐️ 防誤觸長按 500ms 偵測與編輯／刪除彈窗
+    // ========================================================================
+
+    function initQuickLogLongPress_() {
+      const timeline = document.getElementById('ql-timeline');
+      if (!timeline || timeline.dataset.longPressBound) return;
+      timeline.dataset.longPressBound = '1';
+
+      let pressTimer = null;
+      let activeRowElem = null;
+      let startX = 0;
+      let startY = 0;
+
+      const cancelPress = () => {
+        if (pressTimer) {
+          clearTimeout(pressTimer);
+          pressTimer = null;
+        }
+        if (activeRowElem) {
+          activeRowElem.classList.remove('ql-pressing');
+          activeRowElem = null;
+        }
+      };
+
+      const startPress = (target, x, y) => {
+        cancelPress();
+        const rowElem = target.closest('.ql-entry-row.ql-editable[data-row-index]');
+        if (!rowElem) return;
+        const rowIndex = parseInt(rowElem.dataset.rowIndex, 10);
+        if (isNaN(rowIndex) || rowIndex < 2) return;
+
+        activeRowElem = rowElem;
+        startX = x;
+        startY = y;
+        rowElem.classList.add('ql-pressing');
+
+        pressTimer = setTimeout(() => {
+          pressTimer = null;
+          if (activeRowElem) {
+            activeRowElem.classList.remove('ql-pressing');
+            activeRowElem = null;
+          }
+          if (navigator.vibrate) {
+            try { navigator.vibrate(25); } catch (e) {}
+          }
+          openQuickLogEditModal(rowIndex);
+        }, 500);
+      };
+
+      const checkMove = (x, y) => {
+        if (!pressTimer) return;
+        if (Math.hypot(x - startX, y - startY) > 10) {
+          cancelPress();
+        }
+      };
+
+      // 手機觸控事件
+      timeline.addEventListener('touchstart', (e) => {
+        if (e.touches.length !== 1) { cancelPress(); return; }
+        const t = e.touches[0];
+        startPress(e.target, t.clientX, t.clientY);
+      }, { passive: true });
+
+      timeline.addEventListener('touchmove', (e) => {
+        if (e.touches.length !== 1) { cancelPress(); return; }
+        const t = e.touches[0];
+        checkMove(t.clientX, t.clientY);
+      }, { passive: true });
+
+      timeline.addEventListener('touchend', cancelPress, { passive: true });
+      timeline.addEventListener('touchcancel', cancelPress, { passive: true });
+
+      // 桌面端滑鼠事件
+      timeline.addEventListener('mousedown', (e) => {
+        if (e.button !== 0) return;
+        startPress(e.target, e.clientX, e.clientY);
+      });
+
+      timeline.addEventListener('mousemove', (e) => {
+        checkMove(e.clientX, e.clientY);
+      });
+
+      timeline.addEventListener('mouseup', cancelPress);
+      timeline.addEventListener('mouseleave', cancelPress);
+
+      // 防止長按跳出系統右鍵/選字選單
+      timeline.addEventListener('contextmenu', (e) => {
+        if (e.target.closest('.ql-entry-row.ql-editable')) {
+          e.preventDefault();
+        }
+      });
+    }
+
+    function findQuickLogEntryByRowIndex_(rowIndex) {
+      if (!quickLogData || !quickLogData.days) return null;
+      for (let i = 0; i < quickLogData.days.length; i++) {
+        const day = quickLogData.days[i];
+        const found = day.entries.find(e => !e.isCreditCard && e.rowIndex === rowIndex);
+        if (found) return found;
+      }
+      return null;
+    }
+
+    function openQuickLogEditModal(rowIndex) {
+      const entry = findQuickLogEntryByRowIndex_(rowIndex);
+      if (!entry) {
+        showToast('找不到該筆速記資料，請重新整理後再試', 'error');
+        return;
+      }
+
+      editingQuickLogRowIndex = rowIndex;
+      const modal = document.getElementById('ql-edit-modal');
+      const dateInput = document.getElementById('ql-edit-date');
+      const rawInput = document.getElementById('ql-edit-raw');
+      const rowLabel = document.getElementById('ql-edit-row-label');
+
+      if (rowLabel) rowLabel.textContent = `分頁 9 · 第 ${rowIndex} 列`;
+      if (dateInput) dateInput.value = String(entry.date || '').replace(/\//g, '-');
+      if (rawInput) rawInput.value = entry.raw || `${entry.item}-${entry.amount}`;
+
+      setQuickLogModalBusy_(false);
+      if (modal) modal.classList.remove('hidden');
+      if (rawInput) {
+        setTimeout(() => rawInput.focus(), 60);
+      }
+    }
+
+    function onQuickLogModalBackdropClick(e) {
+      if (e.target === e.currentTarget) {
+        closeQuickLogEditModal();
+      }
+    }
+
+    function closeQuickLogEditModal() {
+      const modal = document.getElementById('ql-edit-modal');
+      if (modal) modal.classList.add('hidden');
+      editingQuickLogRowIndex = null;
+    }
+
+    function setQuickLogModalBusy_(isBusy, busyLabel) {
+      const saveBtn = document.getElementById('ql-edit-save-btn');
+      const delBtn = document.getElementById('ql-edit-delete-btn');
+      const cancelBtn = document.getElementById('ql-edit-cancel-btn');
+      const spinner = document.getElementById('ql-edit-spinner');
+      const saveText = document.getElementById('ql-edit-save-text');
+
+      if (saveBtn) saveBtn.disabled = isBusy;
+      if (delBtn) delBtn.disabled = isBusy;
+      if (cancelBtn) cancelBtn.disabled = isBusy;
+      if (spinner) spinner.classList.toggle('hidden', !isBusy);
+      if (saveText) saveText.textContent = isBusy ? (busyLabel || '處理中...') : '💾 儲存修改';
+    }
+
+    function saveQuickLogEdit() {
+      if (!editingQuickLogRowIndex || editingQuickLogRowIndex < 2) return;
+      const dateInput = document.getElementById('ql-edit-date');
+      const rawInput = document.getElementById('ql-edit-raw');
+      const newDate = dateInput ? dateInput.value : '';
+      const newRaw = rawInput ? rawInput.value.trim() : '';
+
+      if (!newRaw) {
+        showToast('速記內容不可為空', 'error');
+        if (rawInput) rawInput.focus();
+        return;
+      }
+
+      const rowIndex = editingQuickLogRowIndex;
+      setQuickLogModalBusy_(true, '儲存中...');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(res => onQuickLogEditSuccess(res))
+          .withFailureHandler(err => {
+            setQuickLogModalBusy_(false);
+            showToast('修改失敗: ' + (err.message || err), 'error');
+          })
+          .updateQuickLogRow(rowIndex, newRaw, newDate);
+      } else {
+        setTimeout(() => {
+          const parsed = parseQuickLogLocal_(newRaw, newDate);
+          if (parsed.entries.length === 0) {
+            onQuickLogEditSuccess({ success: false, error: '無法解析內容' });
+          } else {
+            onQuickLogEditSuccess({
+              success: true,
+              updatedItem: { ...parsed.entries[0], rowIndex },
+              message: '（模擬）已更新速記！'
+            });
+          }
+        }, 300);
+      }
+    }
+
+    function onQuickLogEditSuccess(response) {
+      setQuickLogModalBusy_(false);
+      if (!response || !response.success || !response.updatedItem) {
+        showToast(response ? response.error : '更新速記失敗', 'error');
+        return;
+      }
+
+      const updated = response.updatedItem;
+      const newCycleYM = getCycleYMForDate(updated.date);
+
+      // 自所有快取中移除舊列位資料
+      Object.keys(quickLogCache).forEach(ym => {
+        const c = quickLogCache[ym];
+        if (!c || !c.days) return;
+        c.days.forEach(day => {
+          day.entries = day.entries.filter(e => e.isCreditCard || e.rowIndex !== updated.rowIndex);
+        });
+        recalculateQuickLogSummary_(c);
+      });
+
+      // 插入更新後的資料至目標週期快取
+      if (quickLogCache[newCycleYM]) {
+        insertEntriesIntoCycleData_(quickLogCache[newCycleYM], [updated]);
+      }
+
+      closeQuickLogEditModal();
+      showToast(response.message || '已更新速記內容！', 'success');
+
+      if (newCycleYM !== currentQuickLogYM) {
+        currentQuickLogYM = newCycleYM;
+        updateQuickLogMonthLabel();
+        if (quickLogCache[newCycleYM]) {
+          quickLogData = quickLogCache[newCycleYM];
+          renderQuickLogTimeline(quickLogData, true);
+        } else {
+          loadMonthlyDailyLogs();
+        }
+      } else if (quickLogCache[currentQuickLogYM]) {
+        quickLogData = quickLogCache[currentQuickLogYM];
+        renderQuickLogTimeline(quickLogData, false);
+      }
+    }
+
+    function confirmDeleteQuickLog() {
+      if (!editingQuickLogRowIndex || editingQuickLogRowIndex < 2) return;
+      const entry = findQuickLogEntryByRowIndex_(editingQuickLogRowIndex);
+      const desc = entry ? `${entry.date} ${entry.item} (${formatCurrency(entry.amount)})` : `第 ${editingQuickLogRowIndex} 列`;
+      if (!confirm(`確定要刪除這筆速記嗎？\n${desc}\n\n刪除後無法復原。`)) {
+        return;
+      }
+
+      const rowIndex = editingQuickLogRowIndex;
+      setQuickLogModalBusy_(true, '刪除中...');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(res => onQuickLogDeleteSuccess(res))
+          .withFailureHandler(err => {
+            setQuickLogModalBusy_(false);
+            showToast('刪除失敗: ' + (err.message || err), 'error');
+          })
+          .deleteQuickLogRow(rowIndex);
+      } else {
+        setTimeout(() => {
+          onQuickLogDeleteSuccess({ success: true, deletedRowIndex: rowIndex, message: '（模擬）已刪除速記！' });
+        }, 300);
+      }
+    }
+
+    function onQuickLogDeleteSuccess(response) {
+      setQuickLogModalBusy_(false);
+      if (!response || !response.success) {
+        showToast(response ? response.error : '刪除速記失敗', 'error');
+        return;
+      }
+
+      const deletedRow = response.deletedRowIndex;
+
+      // 自所有快取移除該列，並將下方所有分頁 9 紀錄的 rowIndex 同步減 1（對齊試算表 deleteRow 位移）
+      Object.keys(quickLogCache).forEach(ym => {
+        const c = quickLogCache[ym];
+        if (!c || !c.days) return;
+        c.days.forEach(day => {
+          day.entries = day.entries.filter(e => e.isCreditCard || e.rowIndex !== deletedRow);
+          day.entries.forEach(e => {
+            if (!e.isCreditCard && e.rowIndex && e.rowIndex > deletedRow) {
+              e.rowIndex -= 1;
+            }
+          });
+        });
+        recalculateQuickLogSummary_(c);
+      });
+
+      closeQuickLogEditModal();
+      showToast(response.message || '已刪除該筆速記！', 'success');
+
+      if (quickLogCache[currentQuickLogYM]) {
+        quickLogData = quickLogCache[currentQuickLogYM];
+        renderQuickLogTimeline(quickLogData, false);
+      }
     }
 
     function showToast(message, type = 'success') {
