@@ -10,7 +10,8 @@ const SHEET_NAMES = {
   SUMMARY: '6. 銀行活儲水位與條件',
   CC_RECORD: '7. 信用卡消費明細',
   CC_CARDS: '8. 信用卡卡片主檔',
-  DAILY_LOG: '9. 每日消費流水'
+  DAILY_LOG: '9. 每日消費流水',
+  RECEIVABLES: '10. 待收款追蹤表'
 };
 
 /**
@@ -578,6 +579,200 @@ function getRecentTransactions(limit) {
     return {
       success: false,
       error: error.message || '讀取交易紀錄失敗'
+    };
+  }
+}
+
+/**
+ * 全表關鍵字檢索「4. 儲蓄與分配紀錄」
+ * - 無關鍵字時：維持預設行為，快速回傳最新 50 筆紀錄（零額外延遲）
+ * - 有關鍵字時：以 getDataRange().getValues() 讀取第 2 列起全部有效資料，
+ *   針對說明/備註(E)、名目帳戶(D)、實體銀行(B)、實體戶頭(C)、日期字串(A)進行不分大小寫模糊比對，
+ *   依日期由新到舊降冪排序回傳（上限 200 筆），並附帶全表命中筆數與累計總收入/總支出統計。
+ * @param {string} [keyword=''] 搜尋關鍵字
+ * @param {number} [maxResults=200] 回傳筆數上限（預設 200）
+ * @returns {Object} 搜尋結果與統計摘要 JSON
+ */
+function searchGeneralTransactions(keyword, maxResults) {
+  try {
+    const kw = String(keyword || '').trim();
+
+    // 無關鍵字時，直接走既有高速路徑回傳最新 50 筆
+    if (!kw) {
+      const recentRes = getRecentTransactions(50);
+      if (!recentRes.success) {
+        return recentRes;
+      }
+      return {
+        success: true,
+        isSearch: false,
+        keyword: '',
+        data: recentRes.data || [],
+        totalMatches: (recentRes.data || []).length,
+        returnedCount: (recentRes.data || []).length,
+        truncated: false,
+        totalIncome: 0,
+        totalExpense: 0
+      };
+    }
+
+    const ss = getSpreadsheet();
+    const sheet = ss.getSheetByName(SHEET_NAMES.RECORD);
+    if (!sheet) {
+      throw new Error(`找不到分頁: ${SHEET_NAMES.RECORD}`);
+    }
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return {
+        success: true,
+        isSearch: true,
+        keyword: kw,
+        data: [],
+        totalMatches: 0,
+        returnedCount: 0,
+        truncated: false,
+        totalIncome: 0,
+        totalExpense: 0
+      };
+    }
+
+    const allValues = sheet.getDataRange().getValues();
+    const lowerKw = kw.toLowerCase();
+    const limit = (typeof maxResults === 'number' && maxResults > 0) ? Math.floor(maxResults) : 200;
+
+    const matched = [];
+    let totalIncome = 0;
+    let totalExpense = 0;
+
+    // 第 1 列 (index 0) 為標題列，有效資料從第 2 列 (index 1) 開始
+    for (let i = 1; i < allValues.length; i++) {
+      const row = allValues[i];
+      const rawDate = row[0];
+      let formattedDate = '';
+      let sortTime = 0;
+
+      if (rawDate instanceof Date) {
+        formattedDate = formatDate(rawDate);
+        sortTime = rawDate.getTime();
+      } else if (rawDate) {
+        formattedDate = String(rawDate).trim();
+        const parsed = Date.parse(formattedDate.replace(/\//g, '-'));
+        if (!isNaN(parsed)) {
+          sortTime = parsed;
+        }
+      }
+
+      const bank = String(row[1] || '').trim();
+      const account = String(row[2] || '').trim();
+      const purpose = String(row[3] || '').trim();
+      const description = String(row[4] || '').trim();
+
+      const rawIncome = row[5];
+      const rawExpense = row[6];
+
+      const hasIncome = rawIncome !== '' && rawIncome !== null && !isNaN(Number(rawIncome)) && Number(rawIncome) > 0;
+      const hasExpense = rawExpense !== '' && rawExpense !== null && !isNaN(Number(rawExpense)) && Number(rawExpense) > 0;
+
+      let type = 'expense';
+      let amount = 0;
+
+      if (hasIncome) {
+        type = 'income';
+        amount = Number(rawIncome);
+      } else if (hasExpense) {
+        type = 'expense';
+        amount = Number(rawExpense);
+      } else {
+        const incVal = Number(rawIncome) || 0;
+        const expVal = Number(rawExpense) || 0;
+        if (incVal > expVal) {
+          type = 'income';
+          amount = incVal;
+        } else {
+          type = 'expense';
+          amount = expVal;
+        }
+      }
+
+      // 略過全空白列
+      if (!formattedDate && !bank && amount === 0) {
+        continue;
+      }
+
+      // 不分大小寫模糊比對：說明(E)、名目(D)、銀行(B)、戶頭(C)、日期(A)
+      const dateDash = formattedDate.replace(/\//g, '-');
+      const isMatch =
+        description.toLowerCase().includes(lowerKw) ||
+        purpose.toLowerCase().includes(lowerKw) ||
+        bank.toLowerCase().includes(lowerKw) ||
+        account.toLowerCase().includes(lowerKw) ||
+        formattedDate.toLowerCase().includes(lowerKw) ||
+        dateDash.toLowerCase().includes(lowerKw);
+
+      if (!isMatch) {
+        continue;
+      }
+
+      if (type === 'income') {
+        totalIncome += amount;
+      } else {
+        totalExpense += amount;
+      }
+
+      matched.push({
+        date: formattedDate,
+        bank: bank,
+        account: account,
+        purpose: purpose,
+        description: description,
+        type: type,
+        amount: amount,
+        income: hasIncome ? Number(rawIncome) : null,
+        expense: hasExpense ? Number(rawExpense) : null,
+        _sortTime: sortTime,
+        _rowIndex: i + 1
+      });
+    }
+
+    // 依日期由新到舊（降冪）排序，同日則以較新寫入之列號優先
+    matched.sort((a, b) => {
+      if (b._sortTime !== a._sortTime) {
+        return b._sortTime - a._sortTime;
+      }
+      return b._rowIndex - a._rowIndex;
+    });
+
+    const totalMatches = matched.length;
+    const truncated = totalMatches > limit;
+    const resultData = matched.slice(0, limit).map(item => ({
+      date: item.date,
+      bank: item.bank,
+      account: item.account,
+      purpose: item.purpose,
+      description: item.description,
+      type: item.type,
+      amount: item.amount,
+      income: item.income,
+      expense: item.expense
+    }));
+
+    return {
+      success: true,
+      isSearch: true,
+      keyword: kw,
+      data: resultData,
+      totalMatches: totalMatches,
+      returnedCount: resultData.length,
+      truncated: truncated,
+      totalIncome: totalIncome,
+      totalExpense: totalExpense
+    };
+  } catch (error) {
+    Logger.log('searchGeneralTransactions 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '搜尋交易紀錄失敗'
     };
   }
 }
@@ -2637,6 +2832,376 @@ function getMonthlyDailyLogs(cycleYearMonth) {
     return {
       success: false,
       error: error.message || '讀取整月每日速記失敗'
+    };
+  }
+}
+
+// ============================================================================
+// 💰 待收款專區（Accounts Receivable）模組 — 分頁 10：10. 待收款追蹤表
+// ============================================================================
+
+/**
+ * 確保「10. 待收款追蹤表」存在並具標準表頭（A~G 欄）
+ * A: 發生日期, B: 債務對象, C: 款項事由, D: 應收總額, E: 已收金額, F: 回補目標, G: 狀態
+ * @param {Spreadsheet} ss
+ * @returns {Sheet}
+ */
+function ensureReceivablesSheet_(ss) {
+  let sheet = ss.getSheetByName(SHEET_NAMES.RECEIVABLES);
+  if (!sheet) {
+    sheet = ss.insertSheet(SHEET_NAMES.RECEIVABLES);
+    const headers = ['發生日期', '債務對象', '款項事由', '應收總額', '已收金額', '回補目標', '狀態'];
+    const headerRange = sheet.getRange(1, 1, 1, headers.length);
+    headerRange.setValues([headers]);
+    headerRange.setFontWeight('bold')
+      .setBackground('#1e293b')
+      .setFontColor('#f8fafc')
+      .setHorizontalAlignment('center');
+    sheet.setFrozenRows(1);
+    sheet.setColumnWidth(1, 115);
+    sheet.setColumnWidth(2, 120);
+    sheet.setColumnWidth(3, 180);
+    sheet.setColumnWidth(4, 110);
+    sheet.setColumnWidth(5, 110);
+    sheet.setColumnWidth(6, 200);
+    sheet.setColumnWidth(7, 90);
+  }
+  return sheet;
+}
+
+/**
+ * 供手動執行的初始化函式：建立「10. 待收款追蹤表」分頁
+ */
+function setupReceivablesSheet() {
+  const ss = getSpreadsheet();
+  if (!ss) throw new Error('無法取得試算表實例');
+  ensureReceivablesSheet_(ss);
+  SpreadsheetApp.flush();
+  return { success: true, message: `已確認分頁「${SHEET_NAMES.RECEIVABLES}」就緒。` };
+}
+
+/**
+ * 動態向下搜尋「10. 待收款追蹤表」從第 2 列起第一個真正空白列 (A、B 欄皆空)
+ * @param {Sheet} sheet
+ * @returns {number} 實際列號 (1-indexed)
+ */
+function getNextEmptyReceivableRow_(sheet) {
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 2;
+  const checkRows = lastRow - 1;
+  const values = sheet.getRange(2, 1, checkRows, 2).getValues();
+  for (let i = 0; i < values.length; i++) {
+    const a = values[i][0];
+    const b = values[i][1];
+    if ((a === '' || a === null || a === undefined) &&
+        (b === '' || b === null || b === undefined)) {
+      return i + 2;
+    }
+  }
+  return lastRow + 1;
+}
+
+/**
+ * 讀取「10. 待收款追蹤表」，回傳所有狀態為「待收款」之明細與待收總額統計
+ * @returns {Object} { success, totalReceivable, count, data }
+ */
+function getReceivables() {
+  try {
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ensureReceivablesSheet_(ss);
+
+    const lastRow = sheet.getLastRow();
+    if (lastRow <= 1) {
+      return {
+        success: true,
+        totalReceivable: 0,
+        count: 0,
+        data: []
+      };
+    }
+
+    const allValues = sheet.getDataRange().getValues();
+    const items = [];
+    let totalReceivable = 0;
+
+    for (let i = 1; i < allValues.length; i++) {
+      const row = allValues[i];
+      const rawDate = row[0];
+      let formattedDate = '';
+      let sortTime = 0;
+
+      if (rawDate instanceof Date) {
+        formattedDate = formatDate(rawDate);
+        sortTime = rawDate.getTime();
+      } else if (rawDate) {
+        formattedDate = String(rawDate).trim();
+        const parsed = Date.parse(formattedDate.replace(/\//g, '-'));
+        if (!isNaN(parsed)) sortTime = parsed;
+      }
+
+      const targetPerson = String(row[1] || '').trim();
+      const reason = String(row[2] || '').trim();
+      const totalAmount = Number(row[3]) || 0;
+      const receivedAmount = Number(row[4]) || 0;
+      const returnTarget = String(row[5] || '').trim();
+      const status = String(row[6] || '').trim();
+
+      // 略過全空白列
+      if (!formattedDate && !targetPerson && !reason && totalAmount === 0) {
+        continue;
+      }
+
+      if (status !== '待收款') {
+        continue;
+      }
+
+      const remainingAmount = Math.max(0, totalAmount - receivedAmount);
+      const parts = returnTarget.split('|').map(s => s.trim());
+      const targetBank = parts[0] || '';
+      const targetAccount = parts[1] || '';
+      const targetPurpose = parts[2] || '';
+
+      totalReceivable += remainingAmount;
+
+      items.push({
+        rowIndex: i + 1,
+        date: formattedDate,
+        targetPerson: targetPerson,
+        reason: reason,
+        amount: totalAmount,
+        receivedAmount: receivedAmount,
+        remainingAmount: remainingAmount,
+        returnTarget: returnTarget,
+        targetBank: targetBank,
+        targetAccount: targetAccount,
+        targetPurpose: targetPurpose,
+        status: status,
+        _sortTime: sortTime
+      });
+    }
+
+    // 依發生日期由新到舊排序
+    items.sort((a, b) => {
+      if (b._sortTime !== a._sortTime) return b._sortTime - a._sortTime;
+      return b.rowIndex - a.rowIndex;
+    });
+
+    const cleanItems = items.map(item => ({
+      rowIndex: item.rowIndex,
+      date: item.date,
+      targetPerson: item.targetPerson,
+      reason: item.reason,
+      amount: item.amount,
+      receivedAmount: item.receivedAmount,
+      remainingAmount: item.remainingAmount,
+      returnTarget: item.returnTarget,
+      targetBank: item.targetBank,
+      targetAccount: item.targetAccount,
+      targetPurpose: item.targetPurpose,
+      status: item.status
+    }));
+
+    return {
+      success: true,
+      totalReceivable: totalReceivable,
+      count: cleanItems.length,
+      data: cleanItems
+    };
+  } catch (error) {
+    Logger.log('getReceivables 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '讀取待收款清單失敗',
+      totalReceivable: 0,
+      count: 0,
+      data: []
+    };
+  }
+}
+
+/**
+ * 新增待收款 / 代墊款項至「10. 待收款追蹤表」
+ * 若 payload.deductNow 為 true，同步在「4. 儲蓄與分配紀錄」寫入一筆對應支出紀錄（說明自動附帶 [待收] 標記）
+ * @param {Object} payload { date, targetPerson, reason, amount, bank, account, purpose, deductNow }
+ * @returns {Object} 執行結果
+ */
+function addReceivable(payload) {
+  try {
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ensureReceivablesSheet_(ss);
+
+    if (!payload) {
+      throw new Error('未提供待收款資料');
+    }
+
+    const rawDate = String(payload.date || '').trim();
+    const formattedDate = rawDate ? rawDate.replace(/-/g, '/') : formatDate(new Date());
+    const targetPerson = String(payload.targetPerson || '').trim();
+    const reason = String(payload.reason || '').trim();
+    const numAmount = Number(payload.amount);
+    const bank = String(payload.bank || '').trim();
+    const account = String(payload.account || '').trim();
+    const purpose = String(payload.purpose || '').trim();
+    const deductNow = payload.deductNow !== false;
+
+    if (!targetPerson) throw new Error('請輸入債務對象');
+    if (!reason) throw new Error('請輸入款項事由');
+    if (isNaN(numAmount) || numAmount <= 0) throw new Error('請輸入大於 0 的有效應收金額');
+    if (!bank || !account || !purpose) throw new Error('請選擇完整的回補目標水庫（銀行 / 戶頭 / 名目）');
+
+    const returnTarget = `${bank}|${account}|${purpose}`;
+    const targetRow = getNextEmptyReceivableRow_(sheet);
+    const maxRows = sheet.getMaxRows();
+    if (targetRow > maxRows) {
+      sheet.insertRowsAfter(maxRows, targetRow - maxRows);
+    }
+
+    const rowData = [
+      formattedDate, // A: 發生日期
+      targetPerson,  // B: 債務對象
+      reason,        // C: 款項事由
+      numAmount,     // D: 應收總額
+      0,             // E: 已收金額
+      returnTarget,  // F: 回補目標 (銀行|戶頭|名目)
+      '待收款'       // G: 狀態
+    ];
+
+    sheet.getRange(targetRow, 1, 1, rowData.length).setValues([rowData]);
+    sheet.getRange(targetRow, 1).setNumberFormat('yyyy/mm/dd').setHorizontalAlignment('center');
+    sheet.getRange(targetRow, 4, 1, 2).setNumberFormat('#,##0');
+    sheet.getRange(targetRow, 7).setHorizontalAlignment('center');
+
+    // 若勾選同步扣款，寫入分頁 4 對應支出紀錄
+    if (deductNow) {
+      const txResult = recordTransaction({
+        mode: 'single',
+        date: formattedDate,
+        bank: bank,
+        account: account,
+        purpose: purpose,
+        type: 'expense',
+        amount: numAmount,
+        description: `[待收] ${targetPerson} - ${reason}`
+      });
+      if (!txResult || !txResult.success) {
+        throw new Error('待收款已建檔，但同步扣除戶頭餘額失敗：' + (txResult ? txResult.error : '未知錯誤'));
+      }
+    }
+
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      rowIndex: targetRow,
+      deducted: deductNow,
+      message: deductNow
+        ? `已新增待收款 $${numAmount.toLocaleString()}，並同步從 ${bank}-${account}(${purpose}) 扣款！`
+        : `已新增待收款 $${numAmount.toLocaleString()}（僅建檔未扣款）！`
+    };
+  } catch (error) {
+    Logger.log('addReceivable 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '新增待收款失敗'
+    };
+  }
+}
+
+/**
+ * 結清或部分收回待收款項，並自動於「4. 儲蓄與分配紀錄」寫入收入紀錄回補指定水庫
+ * @param {number} rowIndex 分頁 10 實際列號 (>= 2)
+ * @param {number} receivedAmount 本次實收金額
+ * @param {string} [targetBank] 回補銀行（未填則沿用該列預設）
+ * @param {string} [targetAccount] 回補戶頭（未填則沿用該列預設）
+ * @param {string} [targetPurpose] 回補名目（未填則沿用該列預設）
+ * @returns {Object} 執行結果
+ */
+function settleReceivable(rowIndex, receivedAmount, targetBank, targetAccount, targetPurpose) {
+  try {
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ensureReceivablesSheet_(ss);
+
+    const rowNum = Number(rowIndex);
+    if (isNaN(rowNum) || rowNum < 2 || rowNum > sheet.getLastRow()) {
+      throw new Error(`無效的待收款列號: ${rowIndex}`);
+    }
+
+    const numReceived = Number(receivedAmount);
+    if (isNaN(numReceived) || numReceived <= 0) {
+      throw new Error('請輸入大於 0 的實收金額');
+    }
+
+    const row = sheet.getRange(rowNum, 1, 1, 7).getValues()[0];
+    const targetPerson = String(row[1] || '').trim();
+    const reason = String(row[2] || '').trim();
+    const totalAmount = Number(row[3]) || 0;
+    const prevReceived = Number(row[4]) || 0;
+    const returnTarget = String(row[5] || '').trim();
+    const currentStatus = String(row[6] || '').trim();
+
+    if (!targetPerson && !reason && totalAmount === 0) {
+      throw new Error('找不到該筆待收款紀錄');
+    }
+    if (currentStatus === '已結清') {
+      throw new Error('此筆待收款已結清，無須重複操作');
+    }
+
+    const defaultParts = returnTarget.split('|').map(s => s.trim());
+    const finalBank = String(targetBank || defaultParts[0] || '').trim();
+    const finalAccount = String(targetAccount || defaultParts[1] || '').trim();
+    const finalPurpose = String(targetPurpose || defaultParts[2] || '').trim();
+
+    if (!finalBank || !finalAccount || !finalPurpose) {
+      throw new Error('請指定完整的回補目標水庫（銀行 / 戶頭 / 名目）');
+    }
+
+    // 1. 累加已收金額，若已達應收總額則標記「已結清」
+    const newReceived = prevReceived + numReceived;
+    const isFullySettled = newReceived >= totalAmount;
+
+    sheet.getRange(rowNum, 5).setValue(newReceived).setNumberFormat('#,##0');
+    if (isFullySettled) {
+      sheet.getRange(rowNum, 7).setValue('已結清').setHorizontalAlignment('center');
+    }
+
+    // 2. 自動寫入分頁 4 收入紀錄回補指定水庫
+    const todayStr = formatDate(new Date());
+    const descSuffix = isFullySettled ? '' : ' (部分還款)';
+    const txResult = recordTransaction({
+      mode: 'single',
+      date: todayStr,
+      bank: finalBank,
+      account: finalAccount,
+      purpose: finalPurpose,
+      type: 'income',
+      amount: numReceived,
+      description: `收回待收款：${targetPerson}-${reason}${descSuffix}`
+    });
+
+    if (!txResult || !txResult.success) {
+      throw new Error('待收款狀態已更新，但回補水庫寫入失敗：' + (txResult ? txResult.error : '未知錯誤'));
+    }
+
+    SpreadsheetApp.flush();
+
+    const remainingAmount = Math.max(0, totalAmount - newReceived);
+    return {
+      success: true,
+      isFullySettled: isFullySettled,
+      newReceived: newReceived,
+      remainingAmount: remainingAmount,
+      message: isFullySettled
+        ? `已全額結清「${targetPerson}」$${numReceived.toLocaleString()}，並自動回補至 ${finalBank}-${finalAccount}(${finalPurpose})！`
+        : `已收回「${targetPerson}」$${numReceived.toLocaleString()}（剩餘未收 $${remainingAmount.toLocaleString()}），已回補至 ${finalBank}-${finalAccount}(${finalPurpose})！`
+    };
+  } catch (error) {
+    Logger.log('settleReceivable 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '收款結清失敗'
     };
   }
 }

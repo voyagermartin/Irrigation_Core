@@ -672,6 +672,131 @@
       gap: 10px;
     }
 
+    /* General Transactions Full-Sheet Search Bar */
+    .tx-search-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .tx-search-input-wrap {
+      flex: 1;
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+
+    .tx-search-icon {
+      position: absolute;
+      left: 11px;
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .tx-search-input {
+      width: 100%;
+      padding: 10px 32px 10px 34px;
+      background: var(--input-bg);
+      border: 1px solid var(--input-border);
+      border-radius: var(--radius-md);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      outline: none;
+      transition: all 0.2s ease;
+    }
+
+    .tx-search-input:focus {
+      border-color: var(--input-focus);
+      box-shadow: 0 0 0 3px rgba(129, 140, 248, 0.2);
+    }
+
+    .tx-search-clear {
+      position: absolute;
+      right: 8px;
+      width: 22px;
+      height: 22px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(148, 163, 184, 0.22);
+      color: #cbd5e1;
+      font-size: 0.72rem;
+      line-height: 1;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .tx-search-clear:hover {
+      background: rgba(239, 68, 68, 0.35);
+      color: #fecaca;
+    }
+
+    .tx-search-btn {
+      flex-shrink: 0;
+      padding: 10px 14px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #6366f1 0%, #4f46e5 100%);
+      color: #ffffff;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(99, 102, 241, 0.35);
+      transition: all 0.2s ease;
+    }
+
+    .tx-search-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .tx-search-btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .tx-search-summary {
+      margin-bottom: 12px;
+      padding: 10px 13px;
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(16, 185, 129, 0.12) 100%);
+      border: 1px solid rgba(129, 140, 248, 0.35);
+      border-radius: var(--radius-md);
+      font-size: 0.825rem;
+      color: #e2e8f0;
+      line-height: 1.5;
+      word-break: break-word;
+    }
+
+    .tx-search-summary .sum-kw {
+      font-weight: 700;
+      color: #a5b4fc;
+    }
+
+    .tx-search-summary .sum-count {
+      font-weight: 700;
+      color: #f8fafc;
+    }
+
+    .tx-search-summary .sum-inc {
+      font-weight: 700;
+      color: #34d399;
+    }
+
+    .tx-search-summary .sum-exp {
+      font-weight: 700;
+      color: #f87171;
+    }
+
+    .tx-search-summary .sum-sep {
+      color: rgba(148, 163, 184, 0.6);
+      margin: 0 3px;
+    }
+
     .tx-card {
       background: rgba(15, 23, 42, 0.6);
       border: 1px solid rgba(255, 255, 255, 0.08);
@@ -1660,6 +1785,250 @@
       cursor: pointer;
     }
 
+    /* Accounts Receivable (待收款專區) Styles */
+    .history-sub-tabs .tab-btn {
+      font-size: 0.82rem;
+      padding: 9px 3px;
+    }
+
+    .ar-tab-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 17px;
+      height: 17px;
+      padding: 0 5px;
+      margin-left: 4px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.28);
+      border: 1px solid rgba(52, 211, 153, 0.5);
+      color: #6ee7b7;
+      font-size: 0.68rem;
+      font-weight: 800;
+      vertical-align: middle;
+    }
+
+    .tab-btn.active .ar-tab-badge {
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+    }
+
+    .ar-summary-card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.16) 0%, rgba(6, 182, 212, 0.12) 100%);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .ar-summary-left {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .ar-summary-title {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #6ee7b7;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ar-summary-count-pill {
+      background: rgba(16, 185, 129, 0.22);
+      color: #a7f3d0;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      padding: 1px 7px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 700;
+    }
+
+    .ar-summary-amount {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #ecfdf5;
+      letter-spacing: -0.5px;
+    }
+
+    .ar-add-btn {
+      flex-shrink: 0;
+      padding: 9px 13px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.35);
+      transition: all 0.2s ease;
+    }
+
+    .ar-add-btn:hover {
+      filter: brightness(1.08);
+      transform: translateY(-1px);
+    }
+
+    .ar-card {
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(52, 211, 153, 0.2);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      transition: all 0.2s ease;
+    }
+
+    .ar-card:hover {
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(30, 41, 59, 0.85);
+    }
+
+    .ar-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 10px;
+    }
+
+    .ar-card-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .ar-person-badge {
+      background: rgba(99, 102, 241, 0.22);
+      color: #c7d2fe;
+      border: 1px solid rgba(129, 140, 248, 0.38);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .ar-amount-wrap {
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .ar-remaining-amount {
+      font-size: 1.2rem;
+      font-weight: 800;
+      color: #34d399;
+      letter-spacing: -0.3px;
+    }
+
+    .ar-partial-hint {
+      font-size: 0.7rem;
+      color: var(--text-secondary);
+      margin-top: 1px;
+    }
+
+    .ar-reason-row {
+      font-size: 0.875rem;
+      color: #f1f5f9;
+      font-weight: 600;
+      background: rgba(15, 23, 42, 0.45);
+      padding: 7px 10px;
+      border-radius: var(--radius-sm);
+      border-left: 3px solid #10b981;
+      word-break: break-word;
+    }
+
+    .ar-card-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding-top: 4px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .ar-target-info {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .ar-settle-btn {
+      flex-shrink: 0;
+      padding: 7px 12px;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      border-radius: var(--radius-sm);
+      background: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s ease;
+    }
+
+    .ar-settle-btn:hover {
+      background: rgba(16, 185, 129, 0.32);
+      color: #ffffff;
+    }
+
+    .ar-checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      padding: 10px 12px;
+      background: rgba(15, 23, 42, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      user-select: none;
+      margin-top: 6px;
+    }
+
+    .ar-checkbox-row input[type="checkbox"] {
+      width: 17px;
+      height: 17px;
+      accent-color: #10b981;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .ar-checkbox-label {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      line-height: 1.4;
+    }
+
+    .ar-settle-banner {
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+      border-radius: var(--radius-sm);
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      font-size: 0.84rem;
+      color: #e2e8f0;
+      line-height: 1.5;
+    }
+
+    .ar-modal-sheet-scroll {
+      max-height: 88vh;
+      overflow-y: auto;
+    }
+
     .ql-btn-save:disabled,
     .ql-btn-delete:disabled,
     .ql-btn-cancel:disabled {
@@ -1920,10 +2289,11 @@
 
       <!-- ================= 區塊三：查詢交易紀錄 ================= -->
       <div id="panel-history" class="hidden">
-        <!-- 次級切換按鈕：一般流水帳 vs 信用卡明細 -->
-        <div class="mode-tabs" style="margin-bottom: 16px;">
+        <!-- 次級切換按鈕：一般流水帳 vs 信用卡明細 vs 待收款專區 -->
+        <div class="mode-tabs history-sub-tabs" style="margin-bottom: 16px;">
           <button type="button" class="tab-btn active" id="tab-history-general" onclick="switchHistorySubTab('general')">一般流水帳</button>
           <button type="button" class="tab-btn" id="tab-history-credit" onclick="switchHistorySubTab('credit')">💳 信用卡明細</button>
+          <button type="button" class="tab-btn" id="tab-history-receivable" onclick="switchHistorySubTab('receivable')">🤝 待收款專區<span id="ar-tab-badge" class="ar-tab-badge hidden">0</span></button>
         </div>
 
         <!-- 一般流水帳檢視區塊 -->
@@ -1931,12 +2301,25 @@
           <div class="history-header">
             <div class="history-title-wrap">
               <span class="history-title">最近交易紀錄</span>
-              <span class="history-subtitle">顯示最新 50 筆一般交易</span>
+              <span class="history-subtitle" id="history-general-subtitle">顯示最新 50 筆一般交易</span>
             </div>
-            <button type="button" class="refresh-btn" onclick="loadRecentTransactions(true)" title="重新整理紀錄">
+            <button type="button" class="refresh-btn" onclick="refreshGeneralHistory()" title="重新整理紀錄">
               <span id="history-refresh-icon">🔄</span>
             </button>
           </div>
+
+          <!-- 全表關鍵字搜尋列 -->
+          <div class="tx-search-bar">
+            <div class="tx-search-input-wrap">
+              <span class="tx-search-icon">🔍</span>
+              <input type="text" id="tx-search-input" class="tx-search-input" placeholder="搜尋說明、名目、銀行或日期（如：寶貝）..." oninput="onGeneralSearchInput()" onkeydown="if (event.key === 'Enter') { event.preventDefault(); executeGeneralSearch(); }" autocomplete="off">
+              <button type="button" id="tx-search-clear-btn" class="tx-search-clear hidden" onclick="clearGeneralSearch()" title="清除搜尋">✕</button>
+            </div>
+            <button type="button" id="tx-search-submit-btn" class="tx-search-btn" onclick="executeGeneralSearch()">搜尋</button>
+          </div>
+
+          <!-- 搜尋結果統計小卡 -->
+          <div id="tx-search-summary" class="tx-search-summary hidden"></div>
 
           <!-- 三階連動篩選器 -->
           <div class="filter-section">
@@ -1957,7 +2340,7 @@
           <!-- 載入中狀態 -->
           <div id="history-loading" class="history-loading hidden">
             <div class="spinner history-spinner"></div>
-            <span>讀取交易紀錄中...</span>
+            <span id="history-loading-text">讀取交易紀錄中...</span>
           </div>
 
           <!-- 卡片清單容器 -->
@@ -2013,6 +2396,42 @@
 
           <!-- 信用卡卡片清單容器 -->
           <div id="cc-history-list-container" class="history-list-container">
+            <!-- 由 JS 動態生成 -->
+          </div>
+        </div>
+
+        <!-- 待收款專區檢視區塊 (Accounts Receivable) -->
+        <div id="history-receivable-view" class="hidden">
+          <div class="history-header">
+            <div class="history-title-wrap">
+              <span class="history-title">💰 待收款專區</span>
+              <span class="history-subtitle">追蹤借款與代墊，收款自動回補水庫</span>
+            </div>
+            <button type="button" class="refresh-btn" onclick="loadReceivables(true)" title="重新整理待收款">
+              <span id="ar-history-refresh-icon">🔄</span>
+            </button>
+          </div>
+
+          <!-- 待收總額看板 + 新增按鈕 -->
+          <div class="ar-summary-card">
+            <div class="ar-summary-left">
+              <span class="ar-summary-title">
+                <span>🤝 在外待收總額</span>
+                <span class="ar-summary-count-pill" id="ar-total-count">0 筆</span>
+              </span>
+              <span class="ar-summary-amount" id="ar-total-amount">$0</span>
+            </div>
+            <button type="button" class="ar-add-btn" onclick="openAddReceivableModal()">+ 新增待收/代墊</button>
+          </div>
+
+          <!-- 載入中狀態 -->
+          <div id="ar-history-loading" class="history-loading hidden">
+            <div class="spinner history-spinner"></div>
+            <span>讀取待收款清單中...</span>
+          </div>
+
+          <!-- 待收款卡片清單容器 -->
+          <div id="ar-list-container" class="history-list-container">
             <!-- 由 JS 動態生成 -->
           </div>
         </div>
@@ -2093,6 +2512,98 @@
     </div>
   </div>
 
+  <!-- 待收款專區：新增待收 / 代墊 Bottom Sheet 彈窗 -->
+  <div id="ar-add-modal" class="ql-modal-overlay hidden" onclick="if (event.target === this) closeAddReceivableModal()">
+    <div class="ql-modal-sheet ar-modal-sheet-scroll" onclick="event.stopPropagation()">
+      <div class="ql-modal-header">
+        <span class="ql-modal-title">➕ 新增待收 / 代墊款項</span>
+        <span class="ql-modal-hint">分頁 10 建檔</span>
+      </div>
+      <div class="form-group" style="margin-bottom: 11px;">
+        <label class="form-label" for="ar-add-date">發生日期</label>
+        <input type="date" id="ar-add-date" class="input-field">
+      </div>
+      <div class="select-grid" style="margin-bottom: 11px;">
+        <div>
+          <label class="form-label" for="ar-add-person">債務對象</label>
+          <input type="text" id="ar-add-person" class="input-field" placeholder="如：寶貝、聚餐代墊">
+        </div>
+        <div>
+          <label class="form-label" for="ar-add-amount">應收總額</label>
+          <input type="number" id="ar-add-amount" class="input-field" placeholder="金額" min="1" step="1" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom: 11px;">
+        <label class="form-label" for="ar-add-reason">款項事由</label>
+        <input type="text" id="ar-add-reason" class="input-field" placeholder="如：借款、北港團費代墊">
+      </div>
+      <div class="form-group" style="margin-bottom: 8px;">
+        <label class="form-label">代墊 / 預設回補水庫（銀行 / 戶頭 / 名目）</label>
+        <div class="select-grid">
+          <select id="ar-add-bank" class="select-field" onchange="onArBankChange('ar-add-bank', 'ar-add-account', 'ar-add-purpose')">
+            <option value="">選擇銀行</option>
+          </select>
+          <select id="ar-add-account" class="select-field" onchange="onArAccountChange('ar-add-bank', 'ar-add-account', 'ar-add-purpose')" disabled>
+            <option value="">選擇戶頭</option>
+          </select>
+        </div>
+        <select id="ar-add-purpose" class="select-field" style="margin-top: 8px;" disabled>
+          <option value="">選擇名目用途</option>
+        </select>
+      </div>
+      <label class="ar-checkbox-row" for="ar-add-deduct">
+        <input type="checkbox" id="ar-add-deduct" checked>
+        <span class="ar-checkbox-label">同步從上述戶頭扣除借出金額（自動寫入分頁 4 支出，並標註 <code>[待收]</code>）</span>
+      </label>
+      <div class="ql-modal-actions">
+        <button type="button" id="ar-add-submit-btn" class="ql-btn-save" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="submitAddReceivable()">
+          <span id="ar-add-spinner" class="spinner btn-spinner hidden"></span>
+          <span id="ar-add-submit-text">💾 確認新增待收款</span>
+        </button>
+        <button type="button" class="ql-btn-cancel" style="grid-column: 1 / -1;" onclick="closeAddReceivableModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 待收款專區：一鍵確認收款結清 Bottom Sheet 彈窗 -->
+  <div id="ar-settle-modal" class="ql-modal-overlay hidden" onclick="if (event.target === this) closeSettleReceivableModal()">
+    <div class="ql-modal-sheet ar-modal-sheet-scroll" onclick="event.stopPropagation()">
+      <div class="ql-modal-header">
+        <span class="ql-modal-title">💰 確認收款並回補水庫</span>
+        <span class="ql-modal-hint" id="ar-settle-row-label">第 - 列</span>
+      </div>
+      <div id="ar-settle-banner" class="ar-settle-banner"></div>
+      <div class="form-group" style="margin-bottom: 12px;">
+        <label class="form-label" for="ar-settle-amount">本次實收金額（可修改為部分還款）</label>
+        <div class="amount-input-wrapper">
+          <span class="amount-prefix">$</span>
+          <input type="number" id="ar-settle-amount" class="input-field amount-input" placeholder="實收金額" min="1" step="1" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom: 6px;">
+        <label class="form-label">入帳回補水庫（預設帶入原代墊戶頭，可自由更改）</label>
+        <div class="select-grid">
+          <select id="ar-settle-bank" class="select-field" onchange="onArBankChange('ar-settle-bank', 'ar-settle-account', 'ar-settle-purpose')">
+            <option value="">選擇銀行</option>
+          </select>
+          <select id="ar-settle-account" class="select-field" onchange="onArAccountChange('ar-settle-bank', 'ar-settle-account', 'ar-settle-purpose')" disabled>
+            <option value="">選擇戶頭</option>
+          </select>
+        </div>
+        <select id="ar-settle-purpose" class="select-field" style="margin-top: 8px;" disabled>
+          <option value="">選擇名目用途</option>
+        </select>
+      </div>
+      <div class="ql-modal-actions">
+        <button type="button" id="ar-settle-submit-btn" class="ql-btn-save" style="background: linear-gradient(135deg, #10b981 0%, #059669 100%);" onclick="submitSettleReceivable()">
+          <span id="ar-settle-spinner" class="spinner btn-spinner hidden"></span>
+          <span id="ar-settle-submit-text">💰 確認收款並回補水庫</span>
+        </button>
+        <button type="button" class="ql-btn-cancel" style="grid-column: 1 / -1;" onclick="closeSettleReceivableModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 信用卡手機端批次撥款浮動操作列 -->
   <div id="cc-batch-bar" class="batch-bar hidden">
     <div class="batch-bar-info">
@@ -2116,7 +2627,7 @@
     let currentMode = 'single'; // 'single' | 'transfer' | 'credit'
     let currentType = 'expense'; // 'expense' | 'income'
     let currentBalanceView = 'account'; // 'account' | 'purpose'
-    let historySubTab = 'general'; // 'general' | 'credit'
+    let historySubTab = 'general'; // 'general' | 'credit' | 'receivable'
     let accountRawData = [];
     let creditCardOptions = [];
     let deductPurposes = [];
@@ -2124,6 +2635,9 @@
     let creditChannels = [];
     let totalNetWorth = 0;
     let recentTransactions = [];
+    let cachedLatestTransactions = [];
+    let currentGeneralSearchKeyword = '';
+    let generalSearchMeta = null;
     let isHistoryLoaded = false;
     let creditTransactions = [];
     let creditPendingAmount = 0;
@@ -2131,6 +2645,10 @@
     let filterPurpose = '';
     let selectedCreditRows = new Map(); // rowIndex -> amount
     let isCreditHistoryLoaded = false;
+    let receivablesList = [];
+    let receivablesTotal = 0;
+    let isReceivablesLoaded = false;
+    let settlingReceivableItem = null;
     let currentQuickLogYM = ''; // 'YYYY-MM'
     let quickLogData = null;
     let quickLogCache = {}; // { 'YYYY-MM': cycleData }
@@ -2197,8 +2715,10 @@
       } else if (tab === 'history') {
         if (historySubTab === 'general') {
           if (!isHistoryLoaded) loadRecentTransactions();
-        } else {
+        } else if (historySubTab === 'credit') {
           if (!isCreditHistoryLoaded) loadCreditCardTransactions();
+        } else if (historySubTab === 'receivable') {
+          if (!isReceivablesLoaded) loadReceivables();
         }
       } else if (tab === 'quicklog') {
         if (!isQuickLogLoaded) {
@@ -2212,26 +2732,34 @@
       updateBatchBar();
     }
 
-    // 切換查詢紀錄次級頁籤 (一般流水帳 / 信用卡明細)
+    // 切換查詢紀錄次級頁籤 (一般流水帳 / 信用卡明細 / 待收款專區)
     function switchHistorySubTab(subTab) {
       historySubTab = subTab;
       document.getElementById('tab-history-general').classList.toggle('active', subTab === 'general');
       document.getElementById('tab-history-credit').classList.toggle('active', subTab === 'credit');
+      document.getElementById('tab-history-receivable').classList.toggle('active', subTab === 'receivable');
 
       const generalView = document.getElementById('history-general-view');
       const creditView = document.getElementById('history-credit-view');
+      const receivableView = document.getElementById('history-receivable-view');
+
+      generalView.classList.toggle('hidden', subTab !== 'general');
+      creditView.classList.toggle('hidden', subTab !== 'credit');
+      receivableView.classList.toggle('hidden', subTab !== 'receivable');
 
       if (subTab === 'credit') {
-        generalView.classList.add('hidden');
-        creditView.classList.remove('hidden');
         if (!isCreditHistoryLoaded) {
           loadCreditCardTransactions();
         } else {
           renderCreditCardTransactions();
         }
+      } else if (subTab === 'receivable') {
+        if (!isReceivablesLoaded) {
+          loadReceivables();
+        } else {
+          renderReceivablesList();
+        }
       } else {
-        generalView.classList.remove('hidden');
-        creditView.classList.add('hidden');
         if (!isHistoryLoaded) {
           loadRecentTransactions();
         } else {
@@ -2254,10 +2782,11 @@
       currentQuickLogYM = getCycleYMForDate(today);
       updateQuickLogMonthLabel();
 
-      // 預設首頁為「⚡ 每日速記」，進入即刻載入本週期流水，並背景預載帳戶選單與餘額
+      // 預設首頁為「⚡ 每日速記」，進入即刻載入本週期流水，並背景預載帳戶選單、餘額與待收款徽章
       initQuickLogLongPress_();
       loadMonthlyDailyLogs();
       loadAccountOptions();
+      loadReceivables(false, true);
     });
 
     // 格式化金錢顯示
@@ -3133,13 +3662,226 @@
       }
     }
 
+    // 重新整理一般流水帳（若有主動搜尋則重新執行搜尋，否則重載最新 50 筆）
+    function refreshGeneralHistory() {
+      if (currentGeneralSearchKeyword) {
+        executeGeneralSearch(true);
+      } else {
+        loadRecentTransactions(true);
+      }
+    }
+
+    // 搜尋輸入框變動事件：控制清除鈕顯示，清空時自動恢復最新 50 筆
+    function onGeneralSearchInput() {
+      const input = document.getElementById('tx-search-input');
+      const clearBtn = document.getElementById('tx-search-clear-btn');
+      if (!input) return;
+
+      const rawVal = input.value;
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', rawVal.length === 0);
+      }
+
+      if (rawVal.trim() === '' && currentGeneralSearchKeyword !== '') {
+        restoreDefaultGeneralTransactions();
+      }
+    }
+
+    // 一鍵清除搜尋並恢復最新 50 筆一般流水帳
+    function clearGeneralSearch() {
+      const input = document.getElementById('tx-search-input');
+      const clearBtn = document.getElementById('tx-search-clear-btn');
+      if (input) input.value = '';
+      if (clearBtn) clearBtn.classList.add('hidden');
+      restoreDefaultGeneralTransactions();
+    }
+
+    // 恢復預設「最新 50 筆一般流水帳」顯示狀態
+    function restoreDefaultGeneralTransactions() {
+      currentGeneralSearchKeyword = '';
+      generalSearchMeta = null;
+
+      const summaryEl = document.getElementById('tx-search-summary');
+      const subtitleEl = document.getElementById('history-general-subtitle');
+      const searchBtn = document.getElementById('tx-search-submit-btn');
+
+      if (summaryEl) {
+        summaryEl.classList.add('hidden');
+        summaryEl.innerHTML = '';
+      }
+      if (subtitleEl) subtitleEl.textContent = '顯示最新 50 筆一般交易';
+      if (searchBtn) searchBtn.disabled = false;
+
+      if (isHistoryLoaded) {
+        recentTransactions = cachedLatestTransactions;
+        const loadingElem = document.getElementById('history-loading');
+        const listContainer = document.getElementById('history-list-container');
+        if (loadingElem) loadingElem.classList.add('hidden');
+        if (listContainer) listContainer.classList.remove('hidden');
+        renderRecentTransactions();
+      } else {
+        loadRecentTransactions();
+      }
+    }
+
+    // 執行全表關鍵字搜尋
+    function executeGeneralSearch(isRefresh = false) {
+      const input = document.getElementById('tx-search-input');
+      const kw = input ? input.value.trim() : '';
+
+      if (!kw) {
+        if (currentGeneralSearchKeyword !== '') {
+          restoreDefaultGeneralTransactions();
+        } else if (input) {
+          input.focus();
+        }
+        return;
+      }
+
+      currentGeneralSearchKeyword = kw;
+
+      const refreshIcon = document.getElementById('history-refresh-icon');
+      const loadingElem = document.getElementById('history-loading');
+      const loadingText = document.getElementById('history-loading-text');
+      const listContainer = document.getElementById('history-list-container');
+      const searchBtn = document.getElementById('tx-search-submit-btn');
+      const clearBtn = document.getElementById('tx-search-clear-btn');
+
+      if (clearBtn) clearBtn.classList.remove('hidden');
+      if (searchBtn) searchBtn.disabled = true;
+      if (refreshIcon) refreshIcon.style.animation = 'spin 0.8s linear infinite';
+      if (loadingText) loadingText.textContent = `全表搜尋「${kw}」中...`;
+      if (loadingElem) loadingElem.classList.remove('hidden');
+      if (listContainer) listContainer.classList.add('hidden');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => onGeneralSearchLoaded(res, kw, isRefresh))
+          .withFailureHandler((err) => onGeneralSearchFailed(err, kw))
+          .searchGeneralTransactions(kw, 200);
+      } else {
+        // 本地開發測試模擬搜尋
+        setTimeout(() => {
+          const mockAll = [
+            { date: '2026/12/06', bank: '永豐', account: '大戶', purpose: '玩樂基金', description: '寶貝生日大餐', type: 'expense', amount: 3200 },
+            { date: '2026/11/15', bank: '永豐', account: '大戶', purpose: '玩樂基金', description: '寶貝禮物', type: 'expense', amount: 1800 },
+            { date: '2026/10/31', bank: '永豐', account: '大戶', purpose: '生活預備金', description: '利息存入', type: 'income', amount: 350 }
+          ];
+          const lower = kw.toLowerCase();
+          const matched = mockAll.filter(item =>
+            item.description.toLowerCase().includes(lower) ||
+            item.purpose.toLowerCase().includes(lower) ||
+            item.bank.toLowerCase().includes(lower) ||
+            item.account.toLowerCase().includes(lower) ||
+            item.date.toLowerCase().includes(lower)
+          );
+          const totalIncome = matched.filter(x => x.type === 'income').reduce((s, x) => s + x.amount, 0);
+          const totalExpense = matched.filter(x => x.type === 'expense').reduce((s, x) => s + x.amount, 0);
+          onGeneralSearchLoaded({
+            success: true,
+            isSearch: true,
+            keyword: kw,
+            data: matched,
+            totalMatches: matched.length,
+            returnedCount: matched.length,
+            truncated: false,
+            totalIncome: totalIncome,
+            totalExpense: totalExpense
+          }, kw, isRefresh);
+        }, 400);
+      }
+    }
+
+    function onGeneralSearchLoaded(response, requestedKw, isRefresh = false) {
+      // 若使用者在等待期間已清除或更換關鍵字，忽略過期回傳
+      if (requestedKw !== currentGeneralSearchKeyword) {
+        return;
+      }
+
+      const refreshIcon = document.getElementById('history-refresh-icon');
+      const loadingElem = document.getElementById('history-loading');
+      const loadingText = document.getElementById('history-loading-text');
+      const listContainer = document.getElementById('history-list-container');
+      const searchBtn = document.getElementById('tx-search-submit-btn');
+      const subtitleEl = document.getElementById('history-general-subtitle');
+      const summaryEl = document.getElementById('tx-search-summary');
+
+      if (refreshIcon) refreshIcon.style.animation = 'none';
+      if (loadingText) loadingText.textContent = '讀取交易紀錄中...';
+      if (loadingElem) loadingElem.classList.add('hidden');
+      if (listContainer) listContainer.classList.remove('hidden');
+      if (searchBtn) searchBtn.disabled = false;
+
+      if (!response || !response.success) {
+        showToast(response ? response.error : '搜尋交易紀錄失敗', 'error');
+        return;
+      }
+
+      recentTransactions = response.data || [];
+      generalSearchMeta = {
+        keyword: response.keyword || requestedKw,
+        totalMatches: Number(response.totalMatches || 0),
+        returnedCount: Number(response.returnedCount || recentTransactions.length),
+        truncated: Boolean(response.truncated),
+        totalIncome: Number(response.totalIncome || 0),
+        totalExpense: Number(response.totalExpense || 0)
+      };
+
+      if (subtitleEl) {
+        subtitleEl.textContent = '全表關鍵字檢索結果（上限 200 筆）';
+      }
+
+      if (summaryEl) {
+        const kwSafe = escapeHtml(generalSearchMeta.keyword);
+        const countText = generalSearchMeta.truncated
+          ? `${generalSearchMeta.totalMatches.toLocaleString('zh-TW')} 筆（顯示前 ${generalSearchMeta.returnedCount} 筆）`
+          : `${generalSearchMeta.totalMatches.toLocaleString('zh-TW')} 筆`;
+        const incStr = `$${generalSearchMeta.totalIncome.toLocaleString('zh-TW')}`;
+        const expStr = `$${generalSearchMeta.totalExpense.toLocaleString('zh-TW')}`;
+
+        summaryEl.innerHTML =
+          `🔍 搜尋「<span class="sum-kw">${kwSafe}</span>」共 <span class="sum-count">${countText}</span>` +
+          `<span class="sum-sep">｜</span>總收入 <span class="sum-inc">${incStr}</span>` +
+          `<span class="sum-sep">｜</span>總支出 <span class="sum-exp">${expStr}</span>`;
+        summaryEl.classList.remove('hidden');
+      }
+
+      renderRecentTransactions();
+
+      if (isRefresh) {
+        showToast('搜尋結果已更新！', 'success');
+      }
+    }
+
+    function onGeneralSearchFailed(error, requestedKw) {
+      if (requestedKw !== currentGeneralSearchKeyword) {
+        return;
+      }
+
+      const refreshIcon = document.getElementById('history-refresh-icon');
+      const loadingElem = document.getElementById('history-loading');
+      const loadingText = document.getElementById('history-loading-text');
+      const listContainer = document.getElementById('history-list-container');
+      const searchBtn = document.getElementById('tx-search-submit-btn');
+
+      if (refreshIcon) refreshIcon.style.animation = 'none';
+      if (loadingText) loadingText.textContent = '讀取交易紀錄中...';
+      if (loadingElem) loadingElem.classList.add('hidden');
+      if (listContainer) listContainer.classList.remove('hidden');
+      if (searchBtn) searchBtn.disabled = false;
+
+      showToast('搜尋紀錄失敗: ' + (error.message || error), 'error');
+    }
+
     // 呼叫 GAS 後端取得最近交易紀錄 (預設 50 筆)
     function loadRecentTransactions(isRefresh = false) {
       const refreshIcon = document.getElementById('history-refresh-icon');
       const loadingElem = document.getElementById('history-loading');
+      const loadingText = document.getElementById('history-loading-text');
       const listContainer = document.getElementById('history-list-container');
 
       if (refreshIcon) refreshIcon.style.animation = 'spin 0.8s linear infinite';
+      if (loadingText) loadingText.textContent = '讀取交易紀錄中...';
       if (loadingElem) loadingElem.classList.remove('hidden');
       if (listContainer) listContainer.classList.add('hidden');
 
@@ -3176,12 +3918,18 @@
         return;
       }
 
-      recentTransactions = response.data || [];
+      cachedLatestTransactions = response.data || [];
       isHistoryLoaded = true;
+
       if (accountRawData.length > 0) {
         populateTxFilterSelects();
       }
-      renderRecentTransactions();
+
+      // 若目前未處於關鍵字搜尋模式，則直接顯示最新 50 筆
+      if (!currentGeneralSearchKeyword) {
+        recentTransactions = cachedLatestTransactions;
+        renderRecentTransactions();
+      }
 
       if (isRefresh) {
         showToast('交易紀錄已更新至最新狀態！', 'success');
@@ -3206,7 +3954,11 @@
       if (!container) return;
 
       if (!recentTransactions || recentTransactions.length === 0) {
-        container.innerHTML = '<div class="empty-state">尚無任何交易紀錄</div>';
+        if (currentGeneralSearchKeyword) {
+          container.innerHTML = `<div class="empty-state">查無包含「${escapeHtml(currentGeneralSearchKeyword)}」的交易紀錄</div>`;
+        } else {
+          container.innerHTML = '<div class="empty-state">尚無任何交易紀錄</div>';
+        }
         return;
       }
 
@@ -4510,6 +5262,420 @@
       if (quickLogCache[currentQuickLogYM]) {
         quickLogData = quickLogCache[currentQuickLogYM];
         renderQuickLogTimeline(quickLogData, false);
+      }
+    }
+
+    // ================= 💰 待收款專區 (Accounts Receivable) 邏輯 =================
+
+    function loadReceivables(isRefresh = false, silent = false) {
+      const refreshIcon = document.getElementById('ar-history-refresh-icon');
+      const loadingElem = document.getElementById('ar-history-loading');
+      const listContainer = document.getElementById('ar-list-container');
+
+      if (!silent) {
+        if (refreshIcon) refreshIcon.style.animation = 'spin 0.8s linear infinite';
+        if (loadingElem) loadingElem.classList.remove('hidden');
+        if (listContainer) listContainer.classList.add('hidden');
+      }
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => onReceivablesLoaded(res, isRefresh, silent))
+          .withFailureHandler((err) => onReceivablesFailed(err, silent))
+          .getReceivables();
+      } else {
+        // 本地開發測試模擬資料
+        setTimeout(() => {
+          onReceivablesLoaded({
+            success: true,
+            totalReceivable: 3500,
+            count: 2,
+            data: [
+              {
+                rowIndex: 2,
+                date: '2026/12/10',
+                targetPerson: '寶貝',
+                reason: '北港團費代墊',
+                amount: 2500,
+                receivedAmount: 0,
+                remainingAmount: 2500,
+                returnTarget: '台企|Hokii|玩樂基金',
+                targetBank: '台企',
+                targetAccount: 'Hokii',
+                targetPurpose: '玩樂基金',
+                status: '待收款'
+              },
+              {
+                rowIndex: 3,
+                date: '2026/12/05',
+                targetPerson: '聚餐代墊',
+                reason: '公司部門聚餐分帳',
+                amount: 2000,
+                receivedAmount: 1000,
+                remainingAmount: 1000,
+                returnTarget: '永豐|大戶|生活預備金',
+                targetBank: '永豐',
+                targetAccount: '大戶',
+                targetPurpose: '生活預備金',
+                status: '待收款'
+              }
+            ]
+          }, isRefresh, silent);
+        }, 350);
+      }
+    }
+
+    function onReceivablesLoaded(response, isRefresh = false, silent = false) {
+      const refreshIcon = document.getElementById('ar-history-refresh-icon');
+      const loadingElem = document.getElementById('ar-history-loading');
+      const listContainer = document.getElementById('ar-list-container');
+
+      if (refreshIcon) refreshIcon.style.animation = 'none';
+      if (loadingElem) loadingElem.classList.add('hidden');
+      if (listContainer) listContainer.classList.remove('hidden');
+
+      if (!response || !response.success) {
+        if (!silent) {
+          showToast(response ? response.error : '載入待收款失敗', 'error');
+        }
+        return;
+      }
+
+      receivablesList = response.data || [];
+      receivablesTotal = Number(response.totalReceivable || 0);
+      isReceivablesLoaded = true;
+
+      renderReceivablesList();
+
+      if (isRefresh && !silent) {
+        showToast('待收款清單已更新！', 'success');
+      }
+    }
+
+    function onReceivablesFailed(error, silent = false) {
+      const refreshIcon = document.getElementById('ar-history-refresh-icon');
+      const loadingElem = document.getElementById('ar-history-loading');
+      const listContainer = document.getElementById('ar-list-container');
+
+      if (refreshIcon) refreshIcon.style.animation = 'none';
+      if (loadingElem) loadingElem.classList.add('hidden');
+      if (listContainer) listContainer.classList.remove('hidden');
+
+      if (!silent) {
+        showToast('載入待收款失敗: ' + (error.message || error), 'error');
+      }
+    }
+
+    function renderReceivablesList() {
+      const totalEl = document.getElementById('ar-total-amount');
+      const countEl = document.getElementById('ar-total-count');
+      const badgeEl = document.getElementById('ar-tab-badge');
+      const container = document.getElementById('ar-list-container');
+
+      const count = receivablesList.length;
+      if (totalEl) totalEl.textContent = `$${Number(receivablesTotal || 0).toLocaleString('zh-TW')}`;
+      if (countEl) countEl.textContent = `${count} 筆待收`;
+      if (badgeEl) {
+        badgeEl.textContent = count;
+        badgeEl.classList.toggle('hidden', count === 0);
+      }
+
+      if (!container) return;
+
+      if (count === 0) {
+        container.innerHTML = '<div class="empty-state">目前沒有待收款項 🎉<br><span style="font-size:0.8rem;opacity:0.8;">點擊右上角「+ 新增待收/代墊」即可建檔追蹤</span></div>';
+        return;
+      }
+
+      container.innerHTML = receivablesList.map((item, idx) => {
+        const remStr = `$${Number(item.remainingAmount || 0).toLocaleString('zh-TW')}`;
+        const partialHtml = item.receivedAmount > 0
+          ? `<div class="ar-partial-hint">已收 $${Number(item.receivedAmount).toLocaleString('zh-TW')} / 應收 $${Number(item.amount).toLocaleString('zh-TW')}</div>`
+          : '';
+        const targetDisplay = item.targetBank
+          ? `${escapeHtml(item.targetBank)}-${escapeHtml(item.targetAccount)} (${escapeHtml(item.targetPurpose)})`
+          : escapeHtml(item.returnTarget || '未指定');
+
+        return `
+          <div class="ar-card">
+            <div class="ar-card-top">
+              <div class="ar-card-meta">
+                <span class="tx-date-badge">📅 ${escapeHtml(item.date || '---')}</span>
+                <span class="ar-person-badge">👤 ${escapeHtml(item.targetPerson)}</span>
+              </div>
+              <div class="ar-amount-wrap">
+                <div class="ar-remaining-amount">${remStr}</div>
+                ${partialHtml}
+              </div>
+            </div>
+            <div class="ar-reason-row">💬 ${escapeHtml(item.reason)}</div>
+            <div class="ar-card-footer">
+              <div class="ar-target-info">
+                <span>🏦 回補：</span>
+                <span>${targetDisplay}</span>
+              </div>
+              <button type="button" class="ar-settle-btn" onclick="openSettleReceivableModal(${idx})">💰 確認收款</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // 共用三階水庫下拉選單填入器（供新增與收款彈窗使用）
+    function populateArAccountSelects_(bankId, accountId, purposeId, presetBank = '', presetAccount = '', presetPurpose = '') {
+      const bankEl = document.getElementById(bankId);
+      const accountEl = document.getElementById(accountId);
+      const purposeEl = document.getElementById(purposeId);
+      if (!bankEl || !accountEl || !purposeEl) return;
+
+      const banks = [...new Set(accountRawData.map(item => item.bank))];
+      if (presetBank && !banks.includes(presetBank)) {
+        banks.unshift(presetBank);
+      }
+
+      bankEl.innerHTML = '<option value="">選擇銀行</option>' +
+        banks.map(b => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join('');
+
+      if (presetBank) {
+        bankEl.value = presetBank;
+        onArBankChange(bankId, accountId, purposeId, presetAccount, presetPurpose);
+      } else {
+        accountEl.innerHTML = '<option value="">選擇戶頭</option>';
+        accountEl.disabled = true;
+        purposeEl.innerHTML = '<option value="">選擇名目用途</option>';
+        purposeEl.disabled = true;
+      }
+    }
+
+    function onArBankChange(bankId, accountId, purposeId, presetAccount = '', presetPurpose = '') {
+      const bankVal = document.getElementById(bankId).value;
+      const accountEl = document.getElementById(accountId);
+      const purposeEl = document.getElementById(purposeId);
+
+      purposeEl.innerHTML = '<option value="">選擇名目用途</option>';
+      purposeEl.disabled = true;
+
+      if (!bankVal) {
+        accountEl.innerHTML = '<option value="">選擇戶頭</option>';
+        accountEl.disabled = true;
+        return;
+      }
+
+      const accounts = [...new Set(
+        accountRawData.filter(item => item.bank === bankVal).map(item => item.account)
+      )];
+      if (presetAccount && !accounts.includes(presetAccount)) {
+        accounts.unshift(presetAccount);
+      }
+
+      accountEl.innerHTML = '<option value="">選擇戶頭</option>' +
+        accounts.map(a => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+      accountEl.disabled = false;
+
+      if (presetAccount) {
+        accountEl.value = presetAccount;
+        onArAccountChange(bankId, accountId, purposeId, presetPurpose);
+      } else if (accounts.length === 1) {
+        accountEl.value = accounts[0];
+        onArAccountChange(bankId, accountId, purposeId);
+      }
+    }
+
+    function onArAccountChange(bankId, accountId, purposeId, presetPurpose = '') {
+      const bankVal = document.getElementById(bankId).value;
+      const accountVal = document.getElementById(accountId).value;
+      const purposeEl = document.getElementById(purposeId);
+
+      if (!bankVal || !accountVal) {
+        purposeEl.innerHTML = '<option value="">選擇名目用途</option>';
+        purposeEl.disabled = true;
+        return;
+      }
+
+      const purposes = [...new Set(
+        accountRawData
+          .filter(item => item.bank === bankVal && item.account === accountVal)
+          .map(item => item.purpose)
+      )];
+      if (presetPurpose && !purposes.includes(presetPurpose)) {
+        purposes.unshift(presetPurpose);
+      }
+
+      purposeEl.innerHTML = '<option value="">選擇名目用途</option>' +
+        purposes.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      purposeEl.disabled = false;
+
+      if (presetPurpose) {
+        purposeEl.value = presetPurpose;
+      } else if (purposes.length === 1) {
+        purposeEl.value = purposes[0];
+      }
+    }
+
+    // 開啟「新增待收 / 代墊」彈窗
+    function openAddReceivableModal() {
+      document.getElementById('ar-add-date').value = getLocalTodayISO();
+      document.getElementById('ar-add-person').value = '';
+      document.getElementById('ar-add-amount').value = '';
+      document.getElementById('ar-add-reason').value = '';
+      document.getElementById('ar-add-deduct').checked = true;
+
+      populateArAccountSelects_('ar-add-bank', 'ar-add-account', 'ar-add-purpose');
+      setArAddSubmitting_(false);
+
+      document.getElementById('ar-add-modal').classList.remove('hidden');
+    }
+
+    function closeAddReceivableModal() {
+      document.getElementById('ar-add-modal').classList.add('hidden');
+    }
+
+    function setArAddSubmitting_(isBusy) {
+      const btn = document.getElementById('ar-add-submit-btn');
+      const spinner = document.getElementById('ar-add-spinner');
+      const text = document.getElementById('ar-add-submit-text');
+      if (btn) btn.disabled = isBusy;
+      if (spinner) spinner.classList.toggle('hidden', !isBusy);
+      if (text) text.textContent = isBusy ? '寫入處理中...' : '💾 確認新增待收款';
+    }
+
+    function submitAddReceivable() {
+      const date = document.getElementById('ar-add-date').value;
+      const targetPerson = document.getElementById('ar-add-person').value.trim();
+      const amount = Number(document.getElementById('ar-add-amount').value);
+      const reason = document.getElementById('ar-add-reason').value.trim();
+      const bank = document.getElementById('ar-add-bank').value;
+      const account = document.getElementById('ar-add-account').value;
+      const purpose = document.getElementById('ar-add-purpose').value;
+      const deductNow = document.getElementById('ar-add-deduct').checked;
+
+      if (!targetPerson) { showToast('請輸入債務對象', 'error'); return; }
+      if (!reason) { showToast('請輸入款項事由', 'error'); return; }
+      if (isNaN(amount) || amount <= 0) { showToast('請輸入大於 0 的應收金額', 'error'); return; }
+      if (!bank || !account || !purpose) { showToast('請選擇完整的代墊／回補水庫', 'error'); return; }
+
+      setArAddSubmitting_(true);
+
+      const payload = { date, targetPerson, reason, amount, bank, account, purpose, deductNow };
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            setArAddSubmitting_(false);
+            if (!res || !res.success) {
+              showToast(res ? res.error : '新增待收款失敗', 'error');
+              return;
+            }
+            closeAddReceivableModal();
+            showToast(res.message || '新增待收款成功！', 'success');
+            loadReceivables();
+            if (deductNow) {
+              loadAccountOptions();
+              if (isHistoryLoaded) loadRecentTransactions();
+            }
+          })
+          .withFailureHandler((err) => {
+            setArAddSubmitting_(false);
+            showToast('新增失敗: ' + (err.message || err), 'error');
+          })
+          .addReceivable(payload);
+      } else {
+        setTimeout(() => {
+          setArAddSubmitting_(false);
+          closeAddReceivableModal();
+          showToast('模擬新增待收款成功！', 'success');
+          loadReceivables();
+        }, 400);
+      }
+    }
+
+    // 開啟「一鍵確認收款結清」彈窗
+    function openSettleReceivableModal(index) {
+      const item = receivablesList[index];
+      if (!item) return;
+
+      settlingReceivableItem = item;
+      document.getElementById('ar-settle-row-label').textContent = `第 ${item.rowIndex} 列`;
+      document.getElementById('ar-settle-banner').innerHTML =
+        `<div><strong>👤 ${escapeHtml(item.targetPerson)}</strong>｜${escapeHtml(item.reason)}</div>` +
+        `<div style="margin-top:3px;color:#6ee7b7;font-weight:700;">剩餘未收：$${Number(item.remainingAmount).toLocaleString('zh-TW')}` +
+        (item.receivedAmount > 0 ? ` <span style="color:#94a3b8;font-weight:500;">(已收 $${Number(item.receivedAmount).toLocaleString('zh-TW')} / 總額 $${Number(item.amount).toLocaleString('zh-TW')})</span>` : '') +
+        `</div>`;
+
+      document.getElementById('ar-settle-amount').value = item.remainingAmount;
+      populateArAccountSelects_(
+        'ar-settle-bank',
+        'ar-settle-account',
+        'ar-settle-purpose',
+        item.targetBank,
+        item.targetAccount,
+        item.targetPurpose
+      );
+      setArSettleSubmitting_(false);
+
+      document.getElementById('ar-settle-modal').classList.remove('hidden');
+    }
+
+    function closeSettleReceivableModal() {
+      settlingReceivableItem = null;
+      document.getElementById('ar-settle-modal').classList.add('hidden');
+    }
+
+    function setArSettleSubmitting_(isBusy) {
+      const btn = document.getElementById('ar-settle-submit-btn');
+      const spinner = document.getElementById('ar-settle-spinner');
+      const text = document.getElementById('ar-settle-submit-text');
+      if (btn) btn.disabled = isBusy;
+      if (spinner) spinner.classList.toggle('hidden', !isBusy);
+      if (text) text.textContent = isBusy ? '結清回補中...' : '💰 確認收款並回補水庫';
+    }
+
+    function submitSettleReceivable() {
+      if (!settlingReceivableItem) return;
+
+      const rowIndex = settlingReceivableItem.rowIndex;
+      const receivedAmount = Number(document.getElementById('ar-settle-amount').value);
+      const targetBank = document.getElementById('ar-settle-bank').value;
+      const targetAccount = document.getElementById('ar-settle-account').value;
+      const targetPurpose = document.getElementById('ar-settle-purpose').value;
+
+      if (isNaN(receivedAmount) || receivedAmount <= 0) {
+        showToast('請輸入大於 0 的實收金額', 'error');
+        return;
+      }
+      if (!targetBank || !targetAccount || !targetPurpose) {
+        showToast('請選擇完整的回補水庫（銀行 / 戶頭 / 名目）', 'error');
+        return;
+      }
+
+      setArSettleSubmitting_(true);
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler((res) => {
+            setArSettleSubmitting_(false);
+            if (!res || !res.success) {
+              showToast(res ? res.error : '收款結清失敗', 'error');
+              return;
+            }
+            closeSettleReceivableModal();
+            showToast(res.message || '已收款並回補水庫！', 'success');
+            loadReceivables();
+            loadAccountOptions();
+            if (isHistoryLoaded) loadRecentTransactions();
+          })
+          .withFailureHandler((err) => {
+            setArSettleSubmitting_(false);
+            showToast('收款失敗: ' + (err.message || err), 'error');
+          })
+          .settleReceivable(rowIndex, receivedAmount, targetBank, targetAccount, targetPurpose);
+      } else {
+        setTimeout(() => {
+          setArSettleSubmitting_(false);
+          closeSettleReceivableModal();
+          showToast('模擬收款結清成功！', 'success');
+          loadReceivables();
+        }, 400);
       }
     }
 
