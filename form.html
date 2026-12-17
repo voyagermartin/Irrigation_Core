@@ -2173,30 +2173,14 @@
           <div class="form-group">
             <label class="form-label" for="cc-channel">支付通道</label>
             <select id="cc-channel" class="select-field">
-              <option value="實體刷卡">實體刷卡</option>
-              <option value="LINE Pay">LINE Pay</option>
-              <option value="街口支付">街口支付</option>
-              <option value="Apple Pay">Apple Pay</option>
-              <option value="悠遊卡/一卡通">悠遊卡/一卡通</option>
-              <option value="網路購物">網路購物</option>
-              <option value="其他">其他</option>
+              <option value="">讀取支付通道中...</option>
             </select>
           </div>
 
           <div class="form-group">
             <label class="form-label" for="cc-item">消費項目</label>
             <select id="cc-item" class="select-field">
-              <option value="">請選擇消費項目</option>
-              <option value="悠遊卡加值">悠遊卡加值</option>
-              <option value="台鐵票">台鐵票</option>
-              <option value="高鐵票">高鐵票</option>
-              <option value="超商消費">超商消費</option>
-              <option value="外食餐飲">外食餐飲</option>
-              <option value="日常用品">日常用品</option>
-              <option value="生鮮超市">生鮮超市</option>
-              <option value="加油">加油</option>
-              <option value="訂閱服務">訂閱服務</option>
-              <option value="其他">其他</option>
+              <option value="">讀取消費項目中...</option>
             </select>
           </div>
 
@@ -2945,26 +2929,36 @@
         ccPurposeElem.innerHTML = purposeHtml;
       }
 
-      // 動態更新支付通道選項（從分頁 7 資料驗證連動）
+      // 動態更新支付通道選項（100% 同步分頁 7 F 欄資料驗證，無任何寫死選項）
       const ccChannelElem = document.getElementById('cc-channel');
-      if (ccChannelElem && creditChannels && creditChannels.length > 0) {
+      if (ccChannelElem) {
         const curChannel = ccChannelElem.value;
-        ccChannelElem.innerHTML = creditChannels.map(ch => {
-          const isSelected = ch === curChannel ? ' selected' : '';
-          return `<option value="${ch}"${isSelected}>${ch}</option>`;
-        }).join('');
+        if (creditChannels && creditChannels.length > 0) {
+          ccChannelElem.innerHTML = creditChannels.map(ch => {
+            const safeCh = escapeHtml(ch);
+            const isSelected = ch === curChannel ? ' selected' : '';
+            return `<option value="${safeCh}"${isSelected}>${safeCh}</option>`;
+          }).join('');
+        } else {
+          ccChannelElem.innerHTML = '<option value="">（尚未於分頁 7 F 欄設定支付通道）</option>';
+        }
       }
 
-      // 動態更新消費項目選項（從分頁 7 資料驗證連動）
+      // 動態更新消費項目選項（100% 同步分頁 7 E 欄資料驗證，無任何寫死選項）
       const ccItemElem = document.getElementById('cc-item');
-      if (ccItemElem && creditItems && creditItems.length > 0) {
+      if (ccItemElem) {
         const curItem = ccItemElem.value;
-        let itemHtml = '<option value="">請選擇消費項目</option>';
-        itemHtml += creditItems.map(it => {
-          const isSelected = it === curItem ? ' selected' : '';
-          return `<option value="${it}"${isSelected}>${it}</option>`;
-        }).join('');
-        ccItemElem.innerHTML = itemHtml;
+        if (creditItems && creditItems.length > 0) {
+          let itemHtml = '<option value="">請選擇消費項目</option>';
+          itemHtml += creditItems.map(it => {
+            const safeIt = escapeHtml(it);
+            const isSelected = it === curItem ? ' selected' : '';
+            return `<option value="${safeIt}"${isSelected}>${safeIt}</option>`;
+          }).join('');
+          ccItemElem.innerHTML = itemHtml;
+        } else {
+          ccItemElem.innerHTML = '<option value="">（尚未於分頁 7 E 欄設定消費項目）</option>';
+        }
       }
     }
 

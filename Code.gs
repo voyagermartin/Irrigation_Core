@@ -119,52 +119,10 @@ function getAccountOptions() {
     });
     const deductPurposes = Array.from(purposeSet);
 
-    // 讀取「7. 信用卡消費明細」，動態提取消費項目 (E 欄) 與支付通道 (F 欄) 的資料驗證選項
-    const recordSheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
-    let creditItems = [];
-    let creditChannels = [];
-
-    function extractValidationOptions(range) {
-      if (!range) return [];
-      try {
-        const val = range.getDataValidation();
-        if (!val) return [];
-        const type = val.getCriteriaType();
-        const vals = val.getCriteriaValues();
-        if (type === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST && vals && vals[0]) {
-          return vals[0].map(v => String(v || '').trim()).filter(Boolean);
-        } else if (type === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && vals && vals[0]) {
-          const rangeVals = vals[0].getValues();
-          return rangeVals.map(r => String(r[0] || '').trim()).filter(Boolean);
-        }
-      } catch (err) {
-        Logger.log('extractValidationOptions 讀取異常: ' + err.message);
-      }
-      return [];
-    }
-
-    if (recordSheet) {
-      creditItems = extractValidationOptions(recordSheet.getRange('E2'));
-      if (creditItems.length === 0) {
-        creditItems = extractValidationOptions(recordSheet.getRange('E3'));
-      }
-
-      creditChannels = extractValidationOptions(recordSheet.getRange('F2'));
-      if (creditChannels.length === 0) {
-        creditChannels = extractValidationOptions(recordSheet.getRange('F3'));
-      }
-    }
-
-    // 若未設定或讀取為空，提供預設選項安全 fallback
-    if (!creditItems || creditItems.length === 0) {
-      creditItems = ['悠遊卡加值', '台鐵票', '高鐵票', '超商消費', '外食餐飲', '日常用品', '生鮮超市', '加油', '訂閱服務', '其他'];
-    }
-    if (!creditChannels || creditChannels.length === 0) {
-      creditChannels = ['實體刷卡', 'LINE Pay', '街口支付', 'Apple Pay', '悠遊卡/一卡通', '網路購物', '其他'];
-    }
-
-    creditItems = [...new Set(creditItems)];
-    creditChannels = [...new Set(creditChannels)];
+    // 讀取「7. 信用卡消費明細」E 欄（消費項目）與 F 欄（支付通道）之即時資料驗證清單（唯一真實來源，絕不寫死）
+    const ccDropdowns = getCreditCardDropdownOptions();
+    const creditItems = ccDropdowns.success ? ccDropdowns.creditItems : [];
+    const creditChannels = ccDropdowns.success ? ccDropdowns.creditChannels : [];
 
     return {
       success: true,
@@ -181,6 +139,94 @@ function getAccountOptions() {
       error: error.message || '讀取帳戶選單資料失敗'
     };
   }
+}
+
+/**
+ * 動態讀取「7. 信用卡消費明細」E2（消費項目）與 F2（支付通道）的資料驗證清單
+ * 支援 VALUE_IN_LIST 與 VALUE_IN_RANGE；嚴禁在程式碼中寫死任何預設項目陣列
+ * @returns {Object} { success, creditItems, creditChannels }
+ */
+function getCreditCardDropdownOptions() {
+  try {
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const recordSheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
+    if (!recordSheet) {
+      return { success: true, creditItems: [], creditChannels: [] };
+    }
+
+    function extractValidationOptions_(range) {
+      if (!range) return [];
+      try {
+        const val = range.getDataValidation();
+        if (!val) return [];
+        const type = val.getCriteriaType();
+        const vals = val.getCriteriaValues();
+        if (type === SpreadsheetApp.DataValidationCriteria.VALUE_IN_LIST && vals && vals[0]) {
+          return vals[0].map(v => String(v || '').trim()).filter(Boolean);
+        } else if (type === SpreadsheetApp.DataValidationCriteria.VALUE_IN_RANGE && vals && vals[0]) {
+          const rangeVals = vals[0].getValues();
+          const flat = [];
+          rangeVals.forEach(r => {
+            r.forEach(cell => {
+              const s = String(cell || '').trim();
+              if (s) flat.push(s);
+            });
+          });
+          return flat;
+        }
+      } catch (err) {
+        Logger.log('extractValidationOptions_ 讀取異常: ' + err.message);
+      }
+      return [];
+    }
+
+    let creditItems = extractValidationOptions_(recordSheet.getRange('E2'));
+    if (creditItems.length === 0) {
+      creditItems = extractValidationOptions_(recordSheet.getRange('E3'));
+    }
+
+    let creditChannels = extractValidationOptions_(recordSheet.getRange('F2'));
+    if (creditChannels.length === 0) {
+      creditChannels = extractValidationOptions_(recordSheet.getRange('F3'));
+    }
+
+    return {
+      success: true,
+      creditItems: [...new Set(creditItems)],
+      creditChannels: [...new Set(creditChannels)]
+    };
+  } catch (error) {
+    Logger.log('getCreditCardDropdownOptions 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '讀取信用卡下拉選單失敗',
+      creditItems: [],
+      creditChannels: []
+    };
+  }
+}
+
+/**
+ * 保護性輔助函式：僅在分頁 7 指定欄位（E 欄消費項目 / F 欄支付通道）
+ * 完全沒有任何資料驗證規則（getDataValidation() === null）時，才建立最簡初始規則；
+ * 若已存在規則，絕對禁止覆蓋或清除使用者的自訂清單。
+ * @param {Sheet} recordSheet 分頁 7 工作表
+ * @param {string} colLetter 'E' 或 'F'
+ * @param {string} targetRangeA1 例如 'E2:E500'
+ */
+function ensureSheet7DropdownIfEmpty_(recordSheet, colLetter, targetRangeA1) {
+  if (!recordSheet) return;
+  const existingRule = recordSheet.getRange(`${colLetter}2`).getDataValidation();
+  if (existingRule !== null) {
+    Logger.log(`分頁 7 ${colLetter} 欄已存在資料驗證規則，保留使用者自訂清單（跳過寫入）。`);
+    return;
+  }
+  const starterRule = SpreadsheetApp.newDataValidation()
+    .requireValueInList(['其他'], true)
+    .setAllowInvalid(true)
+    .build();
+  recordSheet.getRange(targetRangeA1).setDataValidation(starterRule);
 }
 
 /**
@@ -1359,23 +1405,9 @@ function upgradeCreditCardCheckMechanism() {
       recordSheet.getRange('D2:D500').setDataValidation(cardRule);
     }
 
-    // E 欄 (消費項目): 下拉選單（常用項目推薦，允許自由輸入自訂項目）
-    recordSheet.getRange('E2:E500').clearDataValidations();
-    const commonItems = ['悠遊卡加值', '台鐵票', '高鐵票', '超商消費', '外食餐飲', '日常用品', '生鮮超市', '加油', '訂閱服務', '其他'];
-    const itemRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(commonItems, true)
-      .setAllowInvalid(true)
-      .build();
-    recordSheet.getRange('E2:E500').setDataValidation(itemRule);
-
-    // F 欄 (支付通道): 下拉選單（獨立設定，徹底解除與 E 欄的合併）
-    recordSheet.getRange('F2:F500').clearDataValidations();
-    const channels = ['實體刷卡', 'LINE Pay', '街口支付', 'Apple Pay', '悠遊卡/一卡通', '網路購物', '其他'];
-    const channelRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(channels, true)
-      .setAllowInvalid(true)
-      .build();
-    recordSheet.getRange('F2:F500').setDataValidation(channelRule);
+    // E 欄 (消費項目) 與 F 欄 (支付通道)：保護既有規則，僅在完全無資料驗證時才建立最簡初始規則
+    ensureSheet7DropdownIfEmpty_(recordSheet, 'E', 'E2:E500');
+    ensureSheet7DropdownIfEmpty_(recordSheet, 'F', 'F2:F500');
 
     // G 欄 (消費金額): 數字千分位格式
     recordSheet.getRange('G2:G500').setNumberFormat('#,##0');
@@ -1779,20 +1811,9 @@ function refreshCardAccountDropdowns() {
         .build();
       recordSheet.getRange('D2:D500').setDataValidation(recCardRule);
 
-      // E 欄 (消費項目) 與 F 欄 (支付通道) 確保獨立驗證
-      const commonItems = ['悠遊卡加值', '台鐵票', '高鐵票', '超商消費', '外食餐飲', '日常用品', '生鮮超市', '加油', '訂閱服務', '其他'];
-      const recItemRule = SpreadsheetApp.newDataValidation()
-        .requireValueInList(commonItems, true)
-        .setAllowInvalid(true)
-        .build();
-      recordSheet.getRange('E2:E500').setDataValidation(recItemRule);
-
-      const channels = ['實體刷卡', 'LINE Pay', '街口支付', 'Apple Pay', '悠遊卡/一卡通', '網路購物', '其他'];
-      const recChannelRule = SpreadsheetApp.newDataValidation()
-        .requireValueInList(channels, true)
-        .setAllowInvalid(true)
-        .build();
-      recordSheet.getRange('F2:F500').setDataValidation(recChannelRule);
+      // E 欄 (消費項目) 與 F 欄 (支付通道) 為使用者唯一真實來源：僅在無規則時建立，嚴禁覆蓋既有選單
+      ensureSheet7DropdownIfEmpty_(recordSheet, 'E', 'E2:E500');
+      ensureSheet7DropdownIfEmpty_(recordSheet, 'F', 'F2:F500');
 
       // K 欄 (對應扣款名目) 連動分頁 5 C 欄開放範圍 C5:C
       const recPurposeRule = SpreadsheetApp.newDataValidation()
@@ -1850,23 +1871,9 @@ function fixCreditCardSheetValidation() {
     recordSheet.getRange('J2:J1000').setNumberFormat('@').setHorizontalAlignment('center');
     recordSheet.getRange('L2:L1000').clearDataValidations();
 
-    // 3. E 欄（消費項目）：清除舊驗證，配置獨立常用清單
-    recordSheet.getRange('E2:E1000').clearDataValidations();
-    const commonItems = ['悠遊卡加值', '台鐵票', '高鐵票', '超商消費', '外食餐飲', '日常用品', '生鮮超市', '加油', '訂閱服務', '其他'];
-    const itemRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(commonItems, true)
-      .setAllowInvalid(true)
-      .build();
-    recordSheet.getRange('E2:E1000').setDataValidation(itemRule);
-
-    // 4. F 欄（支付通道）：清除舊驗證，配置獨立支付通道清單
-    recordSheet.getRange('F2:F1000').clearDataValidations();
-    const channels = ['實體刷卡', 'LINE Pay', '街口支付', 'Apple Pay', '悠遊卡/一卡通', '網路購物', '其他'];
-    const channelRule = SpreadsheetApp.newDataValidation()
-      .requireValueInList(channels, true)
-      .setAllowInvalid(true)
-      .build();
-    recordSheet.getRange('F2:F1000').setDataValidation(channelRule);
+    // 3 & 4. E 欄（消費項目）與 F 欄（支付通道）：嚴禁覆蓋既有規則，僅於完全無規則時建立最簡初始規則
+    ensureSheet7DropdownIfEmpty_(recordSheet, 'E', 'E2:E1000');
+    ensureSheet7DropdownIfEmpty_(recordSheet, 'F', 'F2:F1000');
 
     // 5. 確保 C 欄（發卡銀行）與 D 欄（卡片）連動分頁 8
     if (cardSheet) {

@@ -1,6 +1,6 @@
 # Irrigation_Core Project Handbook
 
-> **當前版本**: `v1.7.0` ｜ **GAS 部署**: Release `@70` ｜ **最後更新**: 2026/12/17
+> **當前版本**: `v1.7.1` ｜ **GAS 部署**: Release `@71` ｜ **最後更新**: 2026/12/17
 
 ## ① Vision & System Architecture
 個人自動化資產與資金調度系統（Irrigation_Core）。透過「實體銀行 × 名目用途」二維矩陣控管高利活儲、資金流轉與信用卡撥款，並搭配解耦的聊天室式「每日速記」達成零摩擦力記帳。
@@ -40,6 +40,7 @@
   * `getRecentTransactions(limit)`: 倒序讀取分頁 4 最新 N 筆一般交易（預設 50 筆）。
   * `searchGeneralTransactions(keyword, maxResults)`: 一般流水帳全表關鍵字檢索 API；無關鍵字時走 `getRecentTransactions(50)` 零延遲路徑，有關鍵字時以 `getDataRange().getValues()` 掃描分頁 4 第 2 列起全部有效紀錄，針對日期(A)、銀行(B)、戶頭(C)、名目(D)、說明(E) 進行不分大小寫模糊比對，依日期降冪回傳（上限 200 筆）並附帶命中筆數與累計總收入／總支出摘要。
 * **信用卡模組**
+  * `getCreditCardDropdownOptions()`: 即時讀取分頁 7 `E2`（消費項目）與 `F2`（支付通道）之資料驗證清單（支援 `VALUE_IN_LIST` 與 `VALUE_IN_RANGE`），供 `getAccountOptions()` 與前端表單 100% 動態同步，不寫死任何預設項目。
   * `recordCreditCardTransaction(payload)`: 寫入分頁 7 刷卡明細（預設名目「日常開銷」、狀態「待撥款」）。
   * `getCreditCardTransactions(limit, statusFilter)`: 回傳最新明細（含 `rowIndex`）、全表待撥總額與各名目統計 `pendingByPurpose`。
   * `batchUpdateCreditCardTransfer(rowIndices, transferDate)`: 依列號陣列批次更新 H 欄為「已撥款」並填入 I 欄調度日。
@@ -69,6 +70,7 @@
 5. **每日速記解耦與 06~05 結算週期**：分頁 9 不扣減分頁 5 水庫餘額；採**每月 06 日 ～ 次月 05 日**結算（今日 `>=6` 屬當月週期、`<=5` 屬上月週期）；信用卡明細自分頁 7 即時合成（待撥 `-` / 已撥 `-存`）。
 6. **樂觀更新與防誤觸長按**：速記送出 0ms 本地渲染上屏並背景補齊 `rowIndex`（搭配 `quickLogCache` 免重撈）；分頁 9 項目嚴禁單擊觸發，須**長按 500ms**（滑動 > 10px 取消）開啟 Bottom Sheet 修改或二次確認刪除，刪除時自動位移快取列號。
 7. **待收款（Accounts Receivable）雙向連動**：分頁 10 獨立追蹤借款與代墊款項；建檔時可選擇同步自指定水庫扣款寫入分頁 4（標註 `[待收]`），收款時支援全額結清或部分還款並自動寫入分頁 4 收入回補原水庫（亦允許臨場改入其他戶頭）。
+8. **下拉選單唯一真實來源原則**：分頁 7 的 **E 欄（消費項目）** 與 **F 欄（支付通道）** 以試算表內使用者自訂的資料驗證規則為唯一真實來源；嚴禁在 `Code.gs` 或 `form.html` 中寫死選項陣列，且所有初始化／刷新／修復函式均受 `ensureSheet7DropdownIfEmpty_` 保護（僅在 `getDataValidation() === null` 時才建立最簡初始規則，絕不覆蓋或清除既有清單）。
 
 ---
 
@@ -85,6 +87,7 @@
 
 | 版本 | 日期 | 核心里程碑 |
 | :--- | :---: | :--- |
+| **v1.7.1** | 2026/12/17 | 確立分頁 7 E/F 欄「下拉選單唯一真實來源原則」：新增 `getCreditCardDropdownOptions()` 與 `ensureSheet7DropdownIfEmpty_` 防覆蓋保護，徹底移除前後端寫死選項，前端 100% 即時同步試算表自訂清單。 |
 | **v1.7.0** | 2026/12/13 | 新增「💰 待收款專區（Accounts Receivable）」模組：分頁 10 自動建表、`getReceivables` / `addReceivable` / `settleReceivable` 全端整合、支援借款同步扣款建檔與部分／全額收款自動回補水庫。 |
 | **v1.6.3** | 2026/12/13 | 「查詢紀錄 ➔ 一般流水帳」新增全表關鍵字搜尋（`searchGeneralTransactions` 全表模糊比對、日期降冪 200 筆上限、命中筆數與總收支統計小卡、一鍵清除自動恢復最新 50 筆）。 |
 | **v1.6.2** | 2026/12/09 | 每日速記 0ms 樂觀更新、週期快取、`getDataRange` 加速、長按 500ms 修改／刪除彈窗、預設首頁改為每日速記、精簡左上 Logo 與右上 ⚙️ 設定鈕防重疊。 |
