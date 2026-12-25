@@ -881,6 +881,36 @@
       word-break: break-word;
     }
 
+    .tx-card-footer {
+      display: flex;
+      justify-content: flex-end;
+      align-items: center;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .tx-edit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      border: 1px solid rgba(129, 140, 248, 0.3);
+      background: rgba(99, 102, 241, 0.14);
+      color: #c7d2fe;
+      font-size: 0.76rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .tx-edit-btn:active {
+      transform: scale(0.95);
+      background: rgba(99, 102, 241, 0.28);
+    }
+
     /* Pending Summary Card */
     .pending-summary-card {
       display: flex;
@@ -2580,6 +2610,135 @@
     </div>
   </div>
 
+  <!-- 一般流水帳：編輯 / 刪除 Bottom Sheet 彈窗 -->
+  <div id="tx-edit-modal" class="ql-modal-overlay hidden" onclick="if (event.target === this) closeGeneralTxEditModal()">
+    <div class="ql-modal-sheet ar-modal-sheet-scroll" onclick="event.stopPropagation()">
+      <div class="ql-modal-header">
+        <span class="ql-modal-title">✏️ 編輯一般流水帳</span>
+        <span class="ql-modal-hint" id="tx-edit-row-label">分頁 4 · 第 - 列</span>
+      </div>
+      <div class="type-switcher" style="margin-bottom: 12px;">
+        <button type="button" class="type-btn active" id="tx-edit-type-expense" data-type="expense" onclick="setGeneralTxEditType('expense')">支出 (-)</button>
+        <button type="button" class="type-btn" id="tx-edit-type-income" data-type="income" onclick="setGeneralTxEditType('income')">收入 (+)</button>
+      </div>
+      <div class="select-grid" style="margin-bottom: 11px;">
+        <div>
+          <label class="form-label" for="tx-edit-date">交易日期</label>
+          <input type="date" id="tx-edit-date" class="input-field">
+        </div>
+        <div>
+          <label class="form-label" for="tx-edit-amount">交易金額</label>
+          <input type="number" id="tx-edit-amount" class="input-field" placeholder="金額" min="1" step="1" inputmode="numeric">
+        </div>
+      </div>
+      <div class="form-group" style="margin-bottom: 11px;">
+        <label class="form-label">帳戶資訊（銀行 / 戶頭 / 名目）</label>
+        <div class="select-grid">
+          <select id="tx-edit-bank" class="select-field" onchange="onArBankChange('tx-edit-bank', 'tx-edit-account', 'tx-edit-purpose')">
+            <option value="">選擇銀行</option>
+          </select>
+          <select id="tx-edit-account" class="select-field" onchange="onArAccountChange('tx-edit-bank', 'tx-edit-account', 'tx-edit-purpose')" disabled>
+            <option value="">選擇戶頭</option>
+          </select>
+        </div>
+        <select id="tx-edit-purpose" class="select-field" style="margin-top: 8px;" disabled>
+          <option value="">選擇名目用途</option>
+        </select>
+      </div>
+      <div class="form-group" style="margin-bottom: 6px;">
+        <label class="form-label" for="tx-edit-desc">交易項目說明</label>
+        <input type="text" id="tx-edit-desc" class="input-field" placeholder="輸入交易說明或備註">
+      </div>
+      <div class="ql-modal-actions">
+        <button type="button" id="tx-edit-save-btn" class="ql-btn-save" onclick="saveGeneralTxEdit()">
+          <span id="tx-edit-spinner" class="spinner btn-spinner hidden"></span>
+          <span id="tx-edit-save-text">💾 儲存修改</span>
+        </button>
+        <button type="button" id="tx-edit-delete-btn" class="ql-btn-delete" onclick="confirmDeleteGeneralTx()">🗑️ 刪除此筆</button>
+        <button type="button" id="tx-edit-cancel-btn" class="ql-btn-cancel" onclick="closeGeneralTxEditModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 信用卡明細：編輯 / 刪除 Bottom Sheet 彈窗 -->
+  <div id="cc-edit-modal" class="ql-modal-overlay hidden" onclick="if (event.target === this) closeCreditTxEditModal()">
+    <div class="ql-modal-sheet ar-modal-sheet-scroll" onclick="event.stopPropagation()">
+      <div class="ql-modal-header">
+        <span class="ql-modal-title">✏️ 編輯信用卡明細</span>
+        <span class="ql-modal-hint" id="cc-edit-row-label">分頁 7 · 第 - 列</span>
+      </div>
+      <div class="select-grid" style="margin-bottom: 11px;">
+        <div>
+          <label class="form-label" for="cc-edit-date">消費日期</label>
+          <input type="date" id="cc-edit-date" class="input-field">
+        </div>
+        <div>
+          <label class="form-label" for="cc-edit-amount">消費金額</label>
+          <input type="number" id="cc-edit-amount" class="input-field" placeholder="金額" min="1" step="1" inputmode="numeric">
+        </div>
+      </div>
+      <div class="select-grid" style="margin-bottom: 11px;">
+        <div>
+          <label class="form-label" for="cc-edit-bank">發卡銀行</label>
+          <select id="cc-edit-bank" class="select-field" onchange="onCcEditBankChange()">
+            <option value="">選擇發卡銀行</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="cc-edit-card">刷卡卡片</label>
+          <select id="cc-edit-card" class="select-field" disabled>
+            <option value="">選擇卡片</option>
+          </select>
+        </div>
+      </div>
+      <div class="select-grid" style="margin-bottom: 11px;">
+        <div>
+          <label class="form-label" for="cc-edit-item">消費項目</label>
+          <select id="cc-edit-item" class="select-field">
+            <option value="">選擇消費項目</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="cc-edit-channel">支付通道</label>
+          <select id="cc-edit-channel" class="select-field">
+            <option value="">選擇支付通道</option>
+          </select>
+        </div>
+      </div>
+      <div class="select-grid" style="margin-bottom: 11px;">
+        <div>
+          <label class="form-label" for="cc-edit-purpose">對應扣款名目</label>
+          <select id="cc-edit-purpose" class="select-field">
+            <option value="日常開銷">日常開銷</option>
+          </select>
+        </div>
+        <div>
+          <label class="form-label" for="cc-edit-status">撥款狀態</label>
+          <select id="cc-edit-status" class="select-field" onchange="onCcEditStatusChange()">
+            <option value="待撥款">待撥款</option>
+            <option value="已撥款">已撥款</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group hidden" id="cc-edit-transfer-date-group" style="margin-bottom: 11px;">
+        <label class="form-label" for="cc-edit-transfer-date">撥款調度日期</label>
+        <input type="date" id="cc-edit-transfer-date" class="input-field">
+      </div>
+      <div class="form-group" style="margin-bottom: 6px;">
+        <label class="form-label" for="cc-edit-note">備註</label>
+        <input type="text" id="cc-edit-note" class="input-field" placeholder="輸入消費備註（選填）">
+      </div>
+      <div class="ql-modal-actions">
+        <button type="button" id="cc-edit-save-btn" class="ql-btn-save" onclick="saveCreditTxEdit()">
+          <span id="cc-edit-spinner" class="spinner btn-spinner hidden"></span>
+          <span id="cc-edit-save-text">💾 儲存修改</span>
+        </button>
+        <button type="button" id="cc-edit-delete-btn" class="ql-btn-delete" onclick="confirmDeleteCreditTx()">🗑️ 刪除此筆</button>
+        <button type="button" id="cc-edit-cancel-btn" class="ql-btn-cancel" onclick="closeCreditTxEditModal()">取消</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 信用卡手機端批次撥款浮動操作列 -->
   <div id="cc-batch-bar" class="batch-bar hidden">
     <div class="batch-bar-info">
@@ -2630,6 +2789,9 @@
     let quickLogCache = {}; // { 'YYYY-MM': cycleData }
     let isQuickLogLoaded = false;
     let editingQuickLogRowIndex = null;
+    let editingGeneralTxRowIndex = null;
+    let editingGeneralTxType = 'expense';
+    let editingCreditTxRowIndex = null;
 
     // 取得本地今日日期 YYYY-MM-DD (避免 UTC 時差)
     function getLocalTodayISO() {
@@ -3749,9 +3911,9 @@
         // 本地開發測試模擬搜尋
         setTimeout(() => {
           const mockAll = [
-            { date: '2026/12/06', bank: '永豐', account: '大戶', purpose: '玩樂基金', description: '寶貝生日大餐', type: 'expense', amount: 3200 },
-            { date: '2026/11/15', bank: '永豐', account: '大戶', purpose: '玩樂基金', description: '寶貝禮物', type: 'expense', amount: 1800 },
-            { date: '2026/10/31', bank: '永豐', account: '大戶', purpose: '生活預備金', description: '利息存入', type: 'income', amount: 350 }
+            { rowIndex: 2, date: '2026/12/06', bank: '永豐', account: '大戶', purpose: '玩樂基金', description: '寶貝生日大餐', type: 'expense', amount: 3200 },
+            { rowIndex: 3, date: '2026/11/15', bank: '永豐', account: '大戶', purpose: '玩樂基金', description: '寶貝禮物', type: 'expense', amount: 1800 },
+            { rowIndex: 4, date: '2026/10/31', bank: '永豐', account: '大戶', purpose: '生活預備金', description: '利息存入', type: 'income', amount: 350 }
           ];
           const lower = kw.toLowerCase();
           const matched = mockAll.filter(item =>
@@ -3882,8 +4044,8 @@
           onRecentTransactionsLoaded({
             success: true,
             data: [
-              { date: '2026/10/31', bank: '永豐', account: '大戶', purpose: '生活預備金', description: '利息存入', type: 'income', amount: 350 },
-              { date: '2026/10/30', bank: '臺銀', account: '數位', purpose: '日常花銷', description: '超市採買', type: 'expense', amount: 1280 }
+              { rowIndex: 2, date: '2026/10/31', bank: '永豐', account: '大戶', purpose: '生活預備金', description: '利息存入', type: 'income', amount: 350 },
+              { rowIndex: 3, date: '2026/10/30', bank: '臺銀', account: '數位', purpose: '日常花銷', description: '超市採買', type: 'expense', amount: 1280 }
             ]
           }, isRefresh);
         }, 500);
@@ -3987,12 +4149,17 @@
             </div>
             <div class="tx-card-body">
               <div class="tx-account-row">
-                <span>🏦 ${tx.bank}</span>
-                <span class="tag-account">${tx.account}</span>
-                <span class="tag-purpose">${tx.purpose}</span>
+                <span>🏦 ${escapeHtml(tx.bank)}</span>
+                <span class="tag-account">${escapeHtml(tx.account)}</span>
+                <span class="tag-purpose">${escapeHtml(tx.purpose)}</span>
               </div>
               ${tx.description ? `<div class="tx-desc-row">💬 ${escapeHtml(tx.description)}</div>` : ''}
             </div>
+            ${tx.rowIndex >= 2 ? `
+              <div class="tx-card-footer">
+                <button type="button" class="tx-edit-btn" onclick="openGeneralTxEditModal(${tx.rowIndex})">✏️ 編輯 / 刪除</button>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
@@ -4198,6 +4365,11 @@
               </div>
               ${tx.note ? `<div class="tx-desc-row" style="margin-top: 6px;">💬 ${escapeHtml(tx.note)}</div>` : ''}
             </div>
+            ${tx.rowIndex >= 2 ? `
+              <div class="tx-card-footer">
+                <button type="button" class="tx-edit-btn" onclick="openCreditTxEditModal(${tx.rowIndex})">✏️ 編輯 / 刪除</button>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
@@ -4298,6 +4470,387 @@
       if (btnSpinner) btnSpinner.classList.add('hidden');
 
       showToast('撥款失敗: ' + (error.message || error), 'error');
+    }
+
+    // ================= 一般流水帳編輯 / 刪除邏輯 =================
+
+    function setGeneralTxEditType(type) {
+      editingGeneralTxType = type === 'income' ? 'income' : 'expense';
+      const expBtn = document.getElementById('tx-edit-type-expense');
+      const incBtn = document.getElementById('tx-edit-type-income');
+      if (expBtn) expBtn.classList.toggle('active', editingGeneralTxType === 'expense');
+      if (incBtn) incBtn.classList.toggle('active', editingGeneralTxType === 'income');
+    }
+
+    function openGeneralTxEditModal(rowIndex) {
+      const tx = recentTransactions.find(item => item.rowIndex === rowIndex);
+      if (!tx) {
+        showToast('找不到該筆流水帳資料，請重新整理後再試', 'error');
+        return;
+      }
+
+      editingGeneralTxRowIndex = rowIndex;
+      const modal = document.getElementById('tx-edit-modal');
+      const rowLabel = document.getElementById('tx-edit-row-label');
+      const dateEl = document.getElementById('tx-edit-date');
+      const amountEl = document.getElementById('tx-edit-amount');
+      const descEl = document.getElementById('tx-edit-desc');
+
+      if (rowLabel) rowLabel.textContent = `分頁 4 · 第 ${rowIndex} 列`;
+      setGeneralTxEditType(tx.type === 'income' ? 'income' : 'expense');
+      if (dateEl) dateEl.value = String(tx.date || '').replace(/\//g, '-');
+      if (amountEl) amountEl.value = Number(tx.amount) || '';
+      if (descEl) descEl.value = tx.description || '';
+
+      populateArAccountSelects_(
+        'tx-edit-bank',
+        'tx-edit-account',
+        'tx-edit-purpose',
+        tx.bank || '',
+        tx.account || '',
+        tx.purpose || ''
+      );
+
+      setGeneralTxModalBusy_(false);
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeGeneralTxEditModal() {
+      const modal = document.getElementById('tx-edit-modal');
+      if (modal) modal.classList.add('hidden');
+      editingGeneralTxRowIndex = null;
+    }
+
+    function setGeneralTxModalBusy_(isBusy, busyLabel) {
+      const saveBtn = document.getElementById('tx-edit-save-btn');
+      const delBtn = document.getElementById('tx-edit-delete-btn');
+      const cancelBtn = document.getElementById('tx-edit-cancel-btn');
+      const spinner = document.getElementById('tx-edit-spinner');
+      const saveText = document.getElementById('tx-edit-save-text');
+
+      if (saveBtn) saveBtn.disabled = isBusy;
+      if (delBtn) delBtn.disabled = isBusy;
+      if (cancelBtn) cancelBtn.disabled = isBusy;
+      if (spinner) spinner.classList.toggle('hidden', !isBusy);
+      if (saveText) saveText.textContent = isBusy ? (busyLabel || '處理中...') : '💾 儲存修改';
+    }
+
+    function saveGeneralTxEdit() {
+      if (!editingGeneralTxRowIndex || editingGeneralTxRowIndex < 2) return;
+
+      const date = document.getElementById('tx-edit-date').value;
+      const amount = parseFloat(document.getElementById('tx-edit-amount').value);
+      const bank = document.getElementById('tx-edit-bank').value;
+      const account = document.getElementById('tx-edit-account').value;
+      const purpose = document.getElementById('tx-edit-purpose').value;
+      const description = document.getElementById('tx-edit-desc').value.trim();
+
+      if (!date) { showToast('請選擇交易日期', 'error'); return; }
+      if (isNaN(amount) || amount <= 0) { showToast('請輸入大於 0 的有效金額', 'error'); return; }
+      if (!bank || !account || !purpose) { showToast('請選擇完整的銀行、戶頭與名目', 'error'); return; }
+
+      const rowIndex = editingGeneralTxRowIndex;
+      const payload = {
+        date: date,
+        bank: bank,
+        account: account,
+        purpose: purpose,
+        type: editingGeneralTxType,
+        amount: amount,
+        description: description
+      };
+
+      setGeneralTxModalBusy_(true, '儲存中...');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(onGeneralTxMutateSuccess)
+          .withFailureHandler(err => {
+            setGeneralTxModalBusy_(false);
+            showToast('更新失敗: ' + (err.message || err), 'error');
+          })
+          .updateGeneralTransaction(rowIndex, payload);
+      } else {
+        setTimeout(() => {
+          onGeneralTxMutateSuccess({ success: true, message: '（模擬）一般流水帳已成功更新！' });
+        }, 400);
+      }
+    }
+
+    function confirmDeleteGeneralTx() {
+      if (!editingGeneralTxRowIndex || editingGeneralTxRowIndex < 2) return;
+      const tx = recentTransactions.find(item => item.rowIndex === editingGeneralTxRowIndex);
+      const isTransfer = tx && String(tx.description || '').includes('資金平移');
+      const summary = tx
+        ? `${tx.date}｜${tx.bank}-${tx.account} (${tx.purpose})\n${tx.type === 'income' ? '+' : '-'}$${Number(tx.amount || 0).toLocaleString('zh-TW')} ${tx.description || ''}`
+        : `第 ${editingGeneralTxRowIndex} 列`;
+      const extraHint = isTransfer
+        ? '\n\n⚠️ 提醒：此筆似乎為資金平移的其中一側，刪除後請視需要一併檢查對應的另一筆紀錄。'
+        : '';
+
+      if (!confirm(`確定要刪除這筆一般流水帳嗎？\n\n${summary}${extraHint}\n\n刪除後無法復原，帳戶餘額將同步重新計算。`)) {
+        return;
+      }
+
+      const rowIndex = editingGeneralTxRowIndex;
+      setGeneralTxModalBusy_(true, '刪除中...');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(onGeneralTxMutateSuccess)
+          .withFailureHandler(err => {
+            setGeneralTxModalBusy_(false);
+            showToast('刪除失敗: ' + (err.message || err), 'error');
+          })
+          .deleteGeneralTransaction(rowIndex);
+      } else {
+        setTimeout(() => {
+          onGeneralTxMutateSuccess({ success: true, message: '（模擬）已刪除該筆一般流水帳！' });
+        }, 400);
+      }
+    }
+
+    function onGeneralTxMutateSuccess(response) {
+      setGeneralTxModalBusy_(false);
+      if (!response || !response.success) {
+        showToast(response ? response.error : '操作失敗', 'error');
+        return;
+      }
+
+      closeGeneralTxEditModal();
+      showToast(response.message || '已完成更新！', 'success');
+
+      // 重新同步清單與分頁 5 帳戶即時餘額
+      isHistoryLoaded = false;
+      if (currentGeneralSearchKeyword) {
+        executeGeneralSearch(false);
+      } else {
+        loadRecentTransactions(false);
+      }
+      loadAccountOptions(false);
+    }
+
+    // ================= 信用卡明細編輯 / 刪除邏輯 =================
+
+    function populateCcEditSelect_(selectId, options, presetVal, placeholder) {
+      const el = document.getElementById(selectId);
+      if (!el) return;
+      const list = Array.isArray(options) ? [...options] : [];
+      if (presetVal && !list.includes(presetVal)) {
+        list.unshift(presetVal);
+      }
+      let html = placeholder ? `<option value="">${escapeHtml(placeholder)}</option>` : '';
+      html += list.map(opt => `<option value="${escapeHtml(opt)}">${escapeHtml(opt)}</option>`).join('');
+      el.innerHTML = html;
+      if (presetVal) {
+        el.value = presetVal;
+      }
+    }
+
+    function onCcEditBankChange(presetCard = '') {
+      const bankVal = document.getElementById('cc-edit-bank').value;
+      const cardEl = document.getElementById('cc-edit-card');
+      if (!cardEl) return;
+
+      if (!bankVal) {
+        cardEl.innerHTML = '<option value="">請先選擇發卡銀行</option>';
+        cardEl.disabled = true;
+        return;
+      }
+
+      const cards = creditCardOptions
+        .filter(c => c.bank === bankVal)
+        .map(c => c.fullName);
+      if (presetCard && !cards.includes(presetCard)) {
+        cards.unshift(presetCard);
+      }
+
+      cardEl.innerHTML = '<option value="">請選擇卡片</option>' +
+        cards.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      cardEl.disabled = false;
+
+      if (presetCard) {
+        cardEl.value = presetCard;
+      } else if (cards.length === 1) {
+        cardEl.value = cards[0];
+      }
+    }
+
+    function onCcEditStatusChange() {
+      const status = document.getElementById('cc-edit-status').value;
+      const group = document.getElementById('cc-edit-transfer-date-group');
+      const dateEl = document.getElementById('cc-edit-transfer-date');
+      if (!group) return;
+
+      if (status === '已撥款') {
+        group.classList.remove('hidden');
+        if (dateEl && !dateEl.value) {
+          dateEl.value = getLocalTodayISO();
+        }
+      } else {
+        group.classList.add('hidden');
+      }
+    }
+
+    function openCreditTxEditModal(rowIndex) {
+      const tx = creditTransactions.find(item => item.rowIndex === rowIndex);
+      if (!tx) {
+        showToast('找不到該筆信用卡明細，請重新整理後再試', 'error');
+        return;
+      }
+
+      editingCreditTxRowIndex = rowIndex;
+      const modal = document.getElementById('cc-edit-modal');
+      const rowLabel = document.getElementById('cc-edit-row-label');
+      const dateEl = document.getElementById('cc-edit-date');
+      const amountEl = document.getElementById('cc-edit-amount');
+      const statusEl = document.getElementById('cc-edit-status');
+      const transferDateEl = document.getElementById('cc-edit-transfer-date');
+      const noteEl = document.getElementById('cc-edit-note');
+
+      if (rowLabel) rowLabel.textContent = `分頁 7 · 第 ${rowIndex} 列`;
+      if (dateEl) dateEl.value = String(tx.date || '').replace(/\//g, '-');
+      if (amountEl) amountEl.value = Number(tx.amount) || '';
+      if (noteEl) noteEl.value = tx.note || '';
+
+      const ccBanks = [...new Set(creditCardOptions.map(c => c.bank))];
+      populateCcEditSelect_('cc-edit-bank', ccBanks, tx.bank || '', '請選擇發卡銀行');
+      onCcEditBankChange(tx.card || '');
+
+      populateCcEditSelect_('cc-edit-item', creditItems, tx.item || '', '請選擇消費項目');
+      populateCcEditSelect_('cc-edit-channel', creditChannels, tx.channel || '', '請選擇支付通道');
+
+      const spendingPurposes = deductPurposes.filter(p => p !== '信用卡扣繳戶');
+      if (spendingPurposes.length === 0) spendingPurposes.push('日常開銷');
+      populateCcEditSelect_('cc-edit-purpose', spendingPurposes, tx.purpose || '日常開銷', '');
+
+      if (statusEl) statusEl.value = tx.status === '已撥款' ? '已撥款' : '待撥款';
+      if (transferDateEl) transferDateEl.value = String(tx.transferDate || '').replace(/\//g, '-');
+      onCcEditStatusChange();
+
+      setCreditTxModalBusy_(false);
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeCreditTxEditModal() {
+      const modal = document.getElementById('cc-edit-modal');
+      if (modal) modal.classList.add('hidden');
+      editingCreditTxRowIndex = null;
+    }
+
+    function setCreditTxModalBusy_(isBusy, busyLabel) {
+      const saveBtn = document.getElementById('cc-edit-save-btn');
+      const delBtn = document.getElementById('cc-edit-delete-btn');
+      const cancelBtn = document.getElementById('cc-edit-cancel-btn');
+      const spinner = document.getElementById('cc-edit-spinner');
+      const saveText = document.getElementById('cc-edit-save-text');
+
+      if (saveBtn) saveBtn.disabled = isBusy;
+      if (delBtn) delBtn.disabled = isBusy;
+      if (cancelBtn) cancelBtn.disabled = isBusy;
+      if (spinner) spinner.classList.toggle('hidden', !isBusy);
+      if (saveText) saveText.textContent = isBusy ? (busyLabel || '處理中...') : '💾 儲存修改';
+    }
+
+    function saveCreditTxEdit() {
+      if (!editingCreditTxRowIndex || editingCreditTxRowIndex < 2) return;
+
+      const date = document.getElementById('cc-edit-date').value;
+      const amount = parseFloat(document.getElementById('cc-edit-amount').value);
+      const bank = document.getElementById('cc-edit-bank').value;
+      const card = document.getElementById('cc-edit-card').value;
+      const item = document.getElementById('cc-edit-item').value;
+      const channel = document.getElementById('cc-edit-channel').value;
+      const purpose = document.getElementById('cc-edit-purpose').value;
+      const status = document.getElementById('cc-edit-status').value;
+      const transferDate = status === '已撥款'
+        ? document.getElementById('cc-edit-transfer-date').value
+        : '';
+      const note = document.getElementById('cc-edit-note').value.trim();
+
+      if (!date) { showToast('請選擇消費日期', 'error'); return; }
+      if (isNaN(amount) || amount <= 0) { showToast('請輸入大於 0 的有效消費金額', 'error'); return; }
+      if (!bank) { showToast('請選擇發卡銀行', 'error'); return; }
+      if (!card) { showToast('請選擇刷卡卡片', 'error'); return; }
+      if (!item) { showToast('請選擇消費項目', 'error'); return; }
+      if (!channel) { showToast('請選擇支付通道', 'error'); return; }
+
+      const rowIndex = editingCreditTxRowIndex;
+      const payload = {
+        date: date,
+        bank: bank,
+        card: card,
+        item: item,
+        channel: channel,
+        amount: amount,
+        purpose: purpose || '日常開銷',
+        status: status,
+        transferDate: transferDate,
+        note: note
+      };
+
+      setCreditTxModalBusy_(true, '儲存中...');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(onCreditTxMutateSuccess)
+          .withFailureHandler(err => {
+            setCreditTxModalBusy_(false);
+            showToast('更新失敗: ' + (err.message || err), 'error');
+          })
+          .updateCreditCardTransaction(rowIndex, payload);
+      } else {
+        setTimeout(() => {
+          onCreditTxMutateSuccess({ success: true, message: '（模擬）信用卡明細已成功更新！' });
+        }, 400);
+      }
+    }
+
+    function confirmDeleteCreditTx() {
+      if (!editingCreditTxRowIndex || editingCreditTxRowIndex < 2) return;
+      const tx = creditTransactions.find(item => item.rowIndex === editingCreditTxRowIndex);
+      const summary = tx
+        ? `${tx.date}｜${tx.bank} ${tx.card}\n${tx.item} $${Number(tx.amount || 0).toLocaleString('zh-TW')}（${tx.status}）`
+        : `第 ${editingCreditTxRowIndex} 列`;
+
+      if (!confirm(`確定要刪除這筆信用卡明細嗎？\n\n${summary}\n\n刪除後無法復原。`)) {
+        return;
+      }
+
+      const rowIndex = editingCreditTxRowIndex;
+      setCreditTxModalBusy_(true, '刪除中...');
+
+      if (typeof google !== 'undefined' && google.script && google.script.run) {
+        google.script.run
+          .withSuccessHandler(onCreditTxMutateSuccess)
+          .withFailureHandler(err => {
+            setCreditTxModalBusy_(false);
+            showToast('刪除失敗: ' + (err.message || err), 'error');
+          })
+          .deleteCreditCardTransaction(rowIndex);
+      } else {
+        setTimeout(() => {
+          onCreditTxMutateSuccess({ success: true, message: '（模擬）已刪除該筆信用卡明細！' });
+        }, 400);
+      }
+    }
+
+    function onCreditTxMutateSuccess(response) {
+      setCreditTxModalBusy_(false);
+      if (!response || !response.success) {
+        showToast(response ? response.error : '操作失敗', 'error');
+        return;
+      }
+
+      closeCreditTxEditModal();
+      showToast(response.message || '已完成更新！', 'success');
+
+      // 清除已勾選列避免列號位移誤撥，並同步刷新信用卡明細與每日速記快取
+      selectedCreditRows.clear();
+      updateBatchBar();
+      loadCreditCardTransactions(false);
+      quickLogCache = {};
+      isQuickLogLoaded = false;
     }
 
     // HTML 跳脫字元防護

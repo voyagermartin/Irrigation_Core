@@ -605,6 +605,7 @@ function getRecentTransactions(limit) {
       }
 
       transactions.push({
+        rowIndex: startRow + i,
         date: formattedDate,
         bank: bank,
         account: account,
@@ -792,6 +793,7 @@ function searchGeneralTransactions(keyword, maxResults) {
     const totalMatches = matched.length;
     const truncated = totalMatches > limit;
     const resultData = matched.slice(0, limit).map(item => ({
+      rowIndex: item._rowIndex,
       date: item.date,
       bank: item.bank,
       account: item.account,
@@ -819,6 +821,114 @@ function searchGeneralTransactions(keyword, maxResults) {
     return {
       success: false,
       error: error.message || '搜尋交易紀錄失敗'
+    };
+  }
+}
+
+/**
+ * 更新「4. 儲蓄與分配紀錄」指定列之一般交易紀錄
+ * @param {number} rowIndex 試算表實際列號 (>= 2)
+ * @param {Object} payload 更新後之交易資料 { date, bank, account, purpose, type, amount, description }
+ * @returns {Object} 執行結果
+ */
+function updateGeneralTransaction(rowIndex, payload) {
+  try {
+    const idx = parseInt(rowIndex, 10);
+    if (isNaN(idx) || idx < 2) {
+      return { success: false, error: '無效的列號（必須 >= 2）' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ss.getSheetByName(SHEET_NAMES.RECORD);
+    if (!sheet) throw new Error(`找不到分頁: ${SHEET_NAMES.RECORD}`);
+
+    if (idx > sheet.getLastRow()) {
+      return { success: false, error: `找不到第 ${idx} 列資料，請重新整理後再試` };
+    }
+
+    if (!payload) {
+      return { success: false, error: '未提供更新資料' };
+    }
+
+    const rawDate = String(payload.date || '').trim();
+    const bank = String(payload.bank || '').trim();
+    const account = String(payload.account || '').trim();
+    const purpose = String(payload.purpose || '').trim();
+    const type = payload.type === 'income' ? 'income' : 'expense';
+    const numAmount = Number(payload.amount);
+    const description = String(payload.description || '').trim();
+
+    if (!rawDate) return { success: false, error: '請選擇交易日期' };
+    if (!bank || !account || !purpose) return { success: false, error: '請選擇完整帳戶資訊（銀行/帳戶/名目）' };
+    if (isNaN(numAmount) || numAmount <= 0) return { success: false, error: '請輸入大於 0 的有效金額' };
+
+    const formattedDate = rawDate.replace(/-/g, '/');
+    const income = type === 'income' ? numAmount : '';
+    const expense = type === 'expense' ? numAmount : '';
+
+    sheet.getRange(idx, 1, 1, 7).setValues([[
+      formattedDate,
+      bank,
+      account,
+      purpose,
+      description,
+      income,
+      expense
+    ]]);
+    sheet.getRange(idx, 1).setNumberFormat('yyyy/mm/dd').setHorizontalAlignment('center');
+    sheet.getRange(idx, 6, 1, 2).setNumberFormat('#,##0');
+
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      updatedRowIndex: idx,
+      message: '一般流水帳已成功更新！'
+    };
+  } catch (error) {
+    Logger.log('updateGeneralTransaction 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '更新一般流水帳失敗'
+    };
+  }
+}
+
+/**
+ * 刪除「4. 儲蓄與分配紀錄」指定列
+ * @param {number} rowIndex 試算表實際列號 (>= 2)
+ * @returns {Object} 執行結果
+ */
+function deleteGeneralTransaction(rowIndex) {
+  try {
+    const idx = parseInt(rowIndex, 10);
+    if (isNaN(idx) || idx < 2) {
+      return { success: false, error: '無效的列號（必須 >= 2）' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ss.getSheetByName(SHEET_NAMES.RECORD);
+    if (!sheet) throw new Error(`找不到分頁: ${SHEET_NAMES.RECORD}`);
+
+    if (idx > sheet.getLastRow()) {
+      return { success: false, error: `找不到第 ${idx} 列資料，請重新整理後再試` };
+    }
+
+    sheet.deleteRow(idx);
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      deletedRowIndex: idx,
+      message: '已刪除該筆一般流水帳！'
+    };
+  } catch (error) {
+    Logger.log('deleteGeneralTransaction 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '刪除一般流水帳失敗'
     };
   }
 }
@@ -988,6 +1098,149 @@ function batchUpdateCreditCardTransfer(rowIndices, transferDate) {
     return {
       success: false,
       error: error.message || '批次撥款更新失敗'
+    };
+  }
+}
+
+/**
+ * 更新「7. 信用卡消費明細」指定列之消費紀錄
+ * @param {number} rowIndex 試算表實際列號 (>= 2)
+ * @param {Object} payload 更新資料 { date, bank, card, item, channel, amount, purpose, status, transferDate, note }
+ * @returns {Object} 執行結果
+ */
+function updateCreditCardTransaction(rowIndex, payload) {
+  try {
+    const idx = parseInt(rowIndex, 10);
+    if (isNaN(idx) || idx < 2) {
+      return { success: false, error: '無效的列號（必須 >= 2）' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
+    if (!sheet) throw new Error(`找不到分頁: ${SHEET_NAMES.CC_RECORD}`);
+
+    if (idx > sheet.getLastRow()) {
+      return { success: false, error: `找不到第 ${idx} 列資料，請重新整理後再試` };
+    }
+
+    if (!payload) {
+      return { success: false, error: '未提供更新資料' };
+    }
+
+    const existingRow = sheet.getRange(idx, 1, 1, 12).getValues()[0];
+    const existingStatus = String(existingRow[7] || '').trim() || '待撥款';
+    const existingTransferDate = existingRow[8] instanceof Date
+      ? formatDate(existingRow[8])
+      : String(existingRow[8] || '').trim();
+    const existingBillCycle = String(existingRow[9] || '').trim();
+
+    const rawDate = String(payload.date || '').trim();
+    const bank = String(payload.bank || '').trim();
+    const card = String(payload.card || '').trim();
+    const item = String(payload.item || '').trim();
+    const channel = String(payload.channel || '').trim();
+    const amount = parseFloat(payload.amount);
+    let purpose = String(payload.purpose || '').trim();
+    if (!purpose || purpose === '信用卡扣繳戶') {
+      purpose = '日常開銷';
+    }
+    const status = (payload.status === '已撥款' || payload.status === '待撥款')
+      ? payload.status
+      : existingStatus;
+    let transferDate = '';
+    if (status === '已撥款') {
+      const rawTransferDate = String(payload.transferDate || '').trim();
+      transferDate = rawTransferDate
+        ? rawTransferDate.replace(/-/g, '/')
+        : (existingTransferDate || formatDate(new Date()));
+    }
+    const note = String(payload.note || '').trim();
+
+    if (!rawDate) return { success: false, error: '請選擇消費日期' };
+    if (!bank) return { success: false, error: '請選擇發卡銀行' };
+    if (!card) return { success: false, error: '請選擇卡片' };
+    if (!item) return { success: false, error: '請選擇消費項目' };
+    if (!channel) return { success: false, error: '請選擇支付通道' };
+    if (isNaN(amount) || amount <= 0) return { success: false, error: '請輸入有效的消費金額（需大於 0）' };
+
+    const formattedDate = rawDate.replace(/-/g, '/');
+    const billCycle = String(payload.billCycle || '').trim()
+      || existingBillCycle
+      || formattedDate.substring(0, 7).replace('/', '-');
+
+    // 更新 B~L 欄（保留 A 欄帳單核對 Checkbox）
+    sheet.getRange(idx, 2, 1, 11).setValues([[
+      formattedDate, // B: 消費日期
+      bank,          // C: 發卡銀行
+      card,          // D: 卡片
+      item,          // E: 消費項目
+      channel,       // F: 支付通道
+      amount,        // G: 消費金額
+      status,        // H: 撥款狀態
+      transferDate,  // I: 撥款調度日期
+      billCycle,     // J: 帳單週期
+      purpose,       // K: 對應扣款名目
+      note           // L: 備註
+    ]]);
+
+    sheet.getRange(idx, 2).setNumberFormat('yyyy/mm/dd').setHorizontalAlignment('center');
+    sheet.getRange(idx, 7).setNumberFormat('#,##0');
+    sheet.getRange(idx, 8).setHorizontalAlignment('center');
+    if (transferDate) {
+      sheet.getRange(idx, 9).setNumberFormat('yyyy/mm/dd').setHorizontalAlignment('center');
+    }
+
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      updatedRowIndex: idx,
+      message: '信用卡明細已成功更新！'
+    };
+  } catch (error) {
+    Logger.log('updateCreditCardTransaction 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '更新信用卡明細失敗'
+    };
+  }
+}
+
+/**
+ * 刪除「7. 信用卡消費明細」指定列
+ * @param {number} rowIndex 試算表實際列號 (>= 2)
+ * @returns {Object} 執行結果
+ */
+function deleteCreditCardTransaction(rowIndex) {
+  try {
+    const idx = parseInt(rowIndex, 10);
+    if (isNaN(idx) || idx < 2) {
+      return { success: false, error: '無效的列號（必須 >= 2）' };
+    }
+
+    const ss = getSpreadsheet();
+    if (!ss) throw new Error('無法取得試算表實例');
+    const sheet = ss.getSheetByName(SHEET_NAMES.CC_RECORD);
+    if (!sheet) throw new Error(`找不到分頁: ${SHEET_NAMES.CC_RECORD}`);
+
+    if (idx > sheet.getLastRow()) {
+      return { success: false, error: `找不到第 ${idx} 列資料，請重新整理後再試` };
+    }
+
+    sheet.deleteRow(idx);
+    SpreadsheetApp.flush();
+
+    return {
+      success: true,
+      deletedRowIndex: idx,
+      message: '已刪除該筆信用卡明細！'
+    };
+  } catch (error) {
+    Logger.log('deleteCreditCardTransaction 失敗: ' + error.message);
+    return {
+      success: false,
+      error: error.message || '刪除信用卡明細失敗'
     };
   }
 }

@@ -1,6 +1,6 @@
 # Irrigation_Core Project Handbook
 
-> **當前版本**: `v1.7.1` ｜ **GAS 部署**: Release `@71` ｜ **最後更新**: 2026/12/17
+> **當前版本**: `v1.7.2` ｜ **GAS 部署**: Release `@72` ｜ **最後更新**: 2026/12/25
 
 ## ① Vision & System Architecture
 個人自動化資產與資金調度系統（Irrigation_Core）。透過「實體銀行 × 名目用途」二維矩陣控管高利活儲、資金流轉與信用卡撥款，並搭配解耦的聊天室式「每日速記」達成零摩擦力記帳。
@@ -38,12 +38,14 @@
   * `getAccountOptions()`: 讀取分頁 5/7/8，回傳帳戶餘額、總資產淨值、卡片與下拉選單。
   * `recordTransaction(payload)`: 寫入分頁 4（單筆／資金平移雙筆拆解），採 `getNextEmptyRecordRow` 精準定位。
   * `getRecentTransactions(limit)`: 倒序讀取分頁 4 最新 N 筆一般交易（預設 50 筆）。
-  * `searchGeneralTransactions(keyword, maxResults)`: 一般流水帳全表關鍵字檢索 API；無關鍵字時走 `getRecentTransactions(50)` 零延遲路徑，有關鍵字時以 `getDataRange().getValues()` 掃描分頁 4 第 2 列起全部有效紀錄，針對日期(A)、銀行(B)、戶頭(C)、名目(D)、說明(E) 進行不分大小寫模糊比對，依日期降冪回傳（上限 200 筆）並附帶命中筆數與累計總收入／總支出摘要。
+  * `searchGeneralTransactions(keyword, maxResults)`: 一般流水帳全表關鍵字檢索 API；無關鍵字時走 `getRecentTransactions(50)` 零延遲路徑，有關鍵字時以 `getDataRange().getValues()` 掃描分頁 4 第 2 列起全部有效紀錄，針對日期(A)、銀行(B)、戶頭(C)、名目(D)、說明(E) 進行不分大小寫模糊比對，依日期降冪回傳（上限 200 筆）並附帶命中筆數與累計總收入／總支出摘要（皆回傳真實 `rowIndex`）。
+  * `updateGeneralTransaction(rowIndex, payload)` / `deleteGeneralTransaction(rowIndex)`: 驗證 `rowIndex >= 2` 後更新分頁 4 A~G 欄（日期、銀行、戶頭、名目、說明、收/支）或刪除該列，供手機端直接修正／刪除流水帳。
 * **信用卡模組**
   * `getCreditCardDropdownOptions()`: 即時讀取分頁 7 `E2`（消費項目）與 `F2`（支付通道）之資料驗證清單（支援 `VALUE_IN_LIST` 與 `VALUE_IN_RANGE`），供 `getAccountOptions()` 與前端表單 100% 動態同步，不寫死任何預設項目。
   * `recordCreditCardTransaction(payload)`: 寫入分頁 7 刷卡明細（預設名目「日常開銷」、狀態「待撥款」）。
   * `getCreditCardTransactions(limit, statusFilter)`: 回傳最新明細（含 `rowIndex`）、全表待撥總額與各名目統計 `pendingByPurpose`。
   * `batchUpdateCreditCardTransfer(rowIndices, transferDate)`: 依列號陣列批次更新 H 欄為「已撥款」並填入 I 欄調度日。
+  * `updateCreditCardTransaction(rowIndex, payload)` / `deleteCreditCardTransaction(rowIndex)`: 驗證 `rowIndex >= 2` 後更新分頁 7 B~L 欄（保留 A 欄 Checkbox，支援修正日期、金額、銀行/卡片、消費項目、支付通道、扣款名目、撥款狀態/調度日與備註）或刪除該列。
   * `batchMarkAsTransferred(targetBank, transferDate)`: 批次將指定銀行已核對項目更新為已撥款。
 * **每日速記模組（分頁 9）**
   * `setupDailyLogSheet()`: 初始化分頁 9 表頭與格式（API 亦自動透過 `ensureDailyLogSheet_` 防呆建立）。
@@ -79,7 +81,7 @@
 * **`[⚡ 每日速記]`（預設首頁）**：頂部 `< YYYY年 MM月週期 >` 與本週期實付開銷 Badge ➔ 中間可捲動時間軸（自動捲底、當日小計、信用卡雙色狀態、長按 500ms 編輯彈窗）➔ 底部 Sticky Footer 輸入列（日期＋文字框＋Enter 送出）。
 * **`[📝 新增記帳]`**：內建 `單筆記帳`、`資金平移`、`刷卡` 三子模式，支援三階連動選單與即時餘額 Badge。
 * **`[💎 餘額查詢]`**：💎 總資產淨值卡片＋雙視角切換（`🏦 依實體帳戶` 含篩選總餘額摘要列 ／ `🎯 依名目用途` 跨行直接展開卡片流）。
-* **`[📜 查詢紀錄]`**：次級切換 `一般流水帳`（預設最新 50 筆＋三階篩選，頂部內建**全表關鍵字搜尋列**、一鍵清除 `✕` 與命中筆數／總收支統計小卡）、`💳 信用卡明細`（待撥總額、各名目 Chips 篩選、Checkbox 勾選與底部批次撥款列）與 **`🤝 待收款專區`**（待收總額看板與筆數徽章、`+ 新增待收/代墊` 同步扣款建檔彈窗、每張卡片一鍵 `💰 確認收款` 結清並回補水庫）。
+* **`[📜 查詢紀錄]`**：次級切換 `一般流水帳`（預設最新 50 筆＋三階篩選、頂部全表關鍵字搜尋列與統計小卡、每筆卡片內建 `✏️ 編輯 / 刪除` Bottom Sheet 彈窗）、`💳 信用卡明細`（待撥總額、各名目 Chips 篩選、Checkbox 勾選與底部批次撥款列、每筆卡片內建 `✏️ 編輯 / 刪除` Bottom Sheet 彈窗）與 **`🤝 待收款專區`**（待收總額看板與筆數徽章、`+ 新增待收/代墊` 同步扣款建檔彈窗、每張卡片一鍵 `💰 確認收款` 結清並回補水庫）。
 
 ---
 
@@ -87,6 +89,7 @@
 
 | 版本 | 日期 | 核心里程碑 |
 | :--- | :---: | :--- |
+| **v1.7.2** | 2026/12/25 | 「一般流水帳」與「信用卡明細」新增手機端修正／刪除功能：後端新增 `updateGeneralTransaction` / `deleteGeneralTransaction` / `updateCreditCardTransaction` / `deleteCreditCardTransaction` 並回傳 `rowIndex`；前端每筆卡片新增 `✏️ 編輯 / 刪除` Bottom Sheet 彈窗與自動同步餘額／待撥看板／速記快取。 |
 | **v1.7.1** | 2026/12/17 | 確立分頁 7 E/F 欄「下拉選單唯一真實來源原則」：新增 `getCreditCardDropdownOptions()` 與 `ensureSheet7DropdownIfEmpty_` 防覆蓋保護，徹底移除前後端寫死選項，前端 100% 即時同步試算表自訂清單。 |
 | **v1.7.0** | 2026/12/13 | 新增「💰 待收款專區（Accounts Receivable）」模組：分頁 10 自動建表、`getReceivables` / `addReceivable` / `settleReceivable` 全端整合、支援借款同步扣款建檔與部分／全額收款自動回補水庫。 |
 | **v1.6.3** | 2026/12/13 | 「查詢紀錄 ➔ 一般流水帳」新增全表關鍵字搜尋（`searchGeneralTransactions` 全表模糊比對、日期降冪 200 筆上限、命中筆數與總收支統計小卡、一鍵清除自動恢復最新 50 筆）。 |
